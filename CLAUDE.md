@@ -1,9 +1,10 @@
 # FTC robot code: BIOBUZZ 2026-27 season
 
-FtcRobotController project (SDK 11.0.0, Pedro Pathing 2.0.4, Panels 1.0.9). The code in
-`TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` is **last season's DECODE
-code**. Reuse its patterns but write new BIOBUZZ code. Files prefixed `OLD` are dead.
-`FtcRobotController-12.0/` is an unused SDK copy; ignore it.
+FtcRobotController project (SDK 12.0.0, Pedro Pathing 2.1.2, Panels 1.0.18). Last season's
+DECODE code was deleted from `TeamCode/` (it is in git history up to commit 82fb8f7);
+mentions of DECODE files in the briefs and comments refer to that history. The match
+TeleOp is `biobuzz/teleop/MainTeleOp.java`, shown on the Driver Station as
+"Yessing teleop".
 
 ## BIOBUZZ code location
 
@@ -11,15 +12,29 @@ New code lives in `TeamCode/.../teamcode/biobuzz/`: shared classes at the top le
 (`RobotConstants`, `Robot`, `Localizer`, `Vision`, `ShotSolver`,
 `Aimer`/`ChassisAimer`/`TurretAimer`, `Shooter`, `Feeder`, `Turret`, `TipTracker`,
 `HeadingHold`, `PidfStore`, `Field`, `PoseStorage`), `auto/` (engine `BiobuzzAutoBase` +
-one OpMode per route, poses in `AutoPoses`), `teleop/BiobuzzTeleOp`, `calibration/`
-(Shooter Tuning, Localization Test, Vision Check, Turret Calibration, Turret PIDF Tuner,
-Motor Test, PIDF Tuner).
+one OpMode per route, poses in `AutoPoses`), `teleop/` (`MainTeleOp`, its turret aiming `TurretTracker`, `ShooterPidfTuner`).
+
+**The only TeleOps are "Yessing teleop" (`MainTeleOp`) and "BIOBUZZ Shooter PIDF Tuner"
+(`ShooterPidfTuner`).** Every other TeleOp was deleted on 2026-11-26 at the team's request:
+the `calibration/` OpModes (Shooter Tuning, Localization Test, Vision Check, Turret
+Calibration, Turret PIDF Tuner, Motor Test, PIDF Tuner) and Pedro's `pedroPathing/Tuning.java`
+are in git history at commit 82fb8f7; `PoseFinder` and `ServoCalibration` were never
+committed. Comments and briefs that name them refer to that history. Don't add them back
+unless asked.
 
 Off-robot check of the turret lock (limits, flip, tag fallbacks, latency) against a
 simulated motor and camera: `bash TeamCode/src/test/run-turret-sim.sh`. Run it after
 changing `Turret`, `Vision.centerOf` or `ShotSolver.aimDirectionDeg`.
 
-Tuned PIDF gains saved by PIDF Tuner live in `/sdcard/FIRST/biobuzz_pidf.txt` on the Control
+The match TeleOp's aiming is `teleop/TurretTracker.java`: pure Java, no SDK imports, so it
+runs against a simulated HIVE, turret and Limelight:
+`bash TeamCode/src/test/run-tracker-sim.sh` (about 110 runs, a second or two; `--trace=S2-45-70+,+1,+1`
+prints one run over time, `--geom` the HIVE coordinates). **Run it after any change to
+`TurretTracker`, and keep it free of SDK imports.** The simulator was written independently
+of the tracker from the manual's figures; don't "fix" a failing run by editing the simulator's
+geometry.
+
+Tuned PIDF gains saved by the (now deleted) PIDF Tuner live in `/sdcard/FIRST/biobuzz_pidf.txt` on the Control
 Hub and OVERRIDE `RobotConstants` while that file exists.
 
 ## Read on demand (don't load unless the task needs it)
@@ -101,7 +116,12 @@ Details: brief, section "TEMPORARY: treat the turret as FIXED".
   - red 30–33 (far cell), 34–37 (audience cell)
   - blue 38–41 (audience cell), 42–45 (far cell)
 
-  Shoot only at our alliance's **up-facing** cell; its cluster is the visible one. At
+  Shoot only at our alliance's **up-facing** cell. **Both** of a HIVE's clusters face down
+  (the rocker is rigid) and both are often in view at once, so "the visible cluster" does not
+  tell you which cell is up: the up cell's tags are about 49.9 in above the tiles, the down
+  cell's about 35 in. Within about 45 in of the opening the up cell's tags are above the
+  camera's view and only the down cell's show. The opening (the aim point) is 4.3 in out from
+  the up cell's tag cluster center, away from field center (manual TU10 Fig. 9-10, 9-15). At
   the start red's up cell is the audience cell and blue's is the far cell.
 - **Localization.**
   - **Odometry (Pinpoint via Pedro's follower) is the main pose and heading source**,
