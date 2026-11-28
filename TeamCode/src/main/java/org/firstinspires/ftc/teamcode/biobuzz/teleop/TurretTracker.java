@@ -435,40 +435,22 @@ public final class TurretTracker {
      * done. See RELOCALIZE_SEC for when it speaks.
      */
     public double[] poseCorrection(double now) {
-        int c = cell();
-        if (!ODOMETRY_ONLY || !(RELOCALIZE_SEC > 0)) return null;
-        if (!frameFresh) { relocWhy = "no camera frames"; return null; }
-        // Our own tags at the up CELL's height, or the down CELL's tags behind an up CELL too
-        // close to see (processFrame only places it that way when the other CELL is down).
-        boolean own = tagCount >= 2 && now - lastSeen[c] < TAG_FRESH_S
-                && Math.abs(tagHeight[c] - TAG_HEIGHT_UP_IN) < 5.0;
-        boolean viaOther = tagCount == 0 && now - derivedSeen < TAG_FRESH_S;
-        if (!own && !viaOther) {
-            relocWhy = tagCount >= 2 ? "tags at the wrong height for an up CELL (TIP? G2 Y)" : "our up CELL not in view";
-            return null;
-        }
-        if (!finite(px[c]) || !finite(py[c]) || fixes[c] < RELOCALIZE_MIN_FIXES) { relocWhy = "still looking"; return null; }
-        double ex = openingX() - px[c], ey = openingY(c) - py[c], off = Math.hypot(ex, ey);
-        if (off > RELOCALIZE_MAX_IN) { relocWhy = String.format("camera %.0f in off: not believed", off); return null; }
-        if (now < relocNotBefore) return null;
-        if (!(distanceIn < RELOCALIZE_MAX_DIST_IN)) { relocWhy = "too far away"; return null; }
-        Sample was = interpolated(now - 0.5), is = history.peekLast();
-        if (was == null || is == null || is.t - was.t < 0.4 || Math.hypot(is.x - was.x, is.y - was.y) > 1.5
-                || Math.abs(wrapRad(is.h - was.h)) > Math.toRadians(3.0) || Math.abs(is.turret - was.turret) > 3.0) {
-            relocWhy = "waiting for the robot to stand still";
-            return null;
-        }
-        relocWhy = String.format("camera agrees to %.1f in", off);
-        if (off < RELOCALIZE_MIN_IN) return null;
-        double[] axis = axisXY(is.x, is.y, is.h);
-        double lx = px[c] - axis[0], ly = py[c] - axis[1], rho = Math.hypot(lx, ly);
-        if (!(rho > 1.0)) return null;
-        lx /= rho;
-        ly /= rho;
-        double range = ex * lx + ey * ly; // the part of the disagreement that is along the line of sight
-        double dx = RELOCALIZE_GAIN * (ex - range * lx) + RELOCALIZE_RANGE_GAIN * range * lx;
-        double dy = RELOCALIZE_GAIN * (ey - range * ly) + RELOCALIZE_RANGE_GAIN * range * ly;
-        // Everything remembered was placed from the old position: it moves with the robot.
+        return RELOCALIZE_SEC > 0 ? correction(now, false) : null;
+    }
+
+    /**
+     * The driver's button: take the camera's word now, all of it. No waiting for the period or
+     * for the robot to stand still, and no limit on how far it moves the pose (that is what the
+     * button is for). It still needs our up CELL in the picture and placed RELOCALIZE_MIN_FIXES
+     * times; until then it returns null and getRelocalizeNote() says what is missing.
+     */
+    public double[] poseCorrectionNow(double now) { return correction(now, true); }
+
+    /**
+     * The pose was moved by (dx, dy) from outside (a corner reset): everything remembered was
+     * placed from the old position and moves with it. Call before the next update().
+     */
+    public void poseShifted(double dx, double dy) {
         for (Sample s : history) {
             s.x += dx;
             s.y += dy;
@@ -482,6 +464,50 @@ public final class TurretTracker {
         biasX += dx;
         biasY += dy;
         odoRef = null;
+    }
+
+    private double[] correction(double now, boolean force) {
+        int c = cell();
+        if (!ODOMETRY_ONLY) return null;
+        if (!frameFresh) { relocWhy = "no camera frames"; return null; }
+        // Our own tags at the up CELL's height, or the down CELL's tags behind an up CELL too
+        // close to see (processFrame only places it that way when the other CELL is down).
+        boolean own = tagCount >= 2 && now - lastSeen[c] < TAG_FRESH_S
+                && Math.abs(tagHeight[c] - TAG_HEIGHT_UP_IN) < 5.0;
+        boolean viaOther = tagCount == 0 && now - derivedSeen < TAG_FRESH_S;
+        if (!own && !viaOther) {
+            relocWhy = tagCount >= 2 ? "tags at the wrong height for an up CELL (TIP? G2 Y)" : "our up CELL not in view";
+            return null;
+        }
+        if (!finite(px[c]) || !finite(py[c]) || fixes[c] < RELOCALIZE_MIN_FIXES) { relocWhy = "still looking"; return null; }
+        double ex = openingX() - px[c], ey = openingY(c) - py[c], off = Math.hypot(ex, ey);
+        Sample is = history.peekLast();
+        if (is == null) return null;
+        double dx = ex, dy = ey; // the driver's button: all of it
+        if (!force) {
+            if (off > RELOCALIZE_MAX_IN) { relocWhy = String.format("camera %.0f in off: not believed (G1 dpad up to take it anyway)", off); return null; }
+            if (now < relocNotBefore) return null;
+            if (!(distanceIn < RELOCALIZE_MAX_DIST_IN)) { relocWhy = "too far away"; return null; }
+            Sample was = interpolated(now - 0.5);
+            if (was == null || is.t - was.t < 0.4 || Math.hypot(is.x - was.x, is.y - was.y) > 1.5
+                    || Math.abs(wrapRad(is.h - was.h)) > Math.toRadians(3.0) || Math.abs(is.turret - was.turret) > 3.0) {
+                relocWhy = "waiting for the robot to stand still";
+                return null;
+            }
+            relocWhy = String.format("camera agrees to %.1f in", off);
+            if (off < RELOCALIZE_MIN_IN) return null;
+            double[] axis = axisXY(is.x, is.y, is.h);
+            double lx = px[c] - axis[0], ly = py[c] - axis[1], rho = Math.hypot(lx, ly);
+            if (!(rho > 1.0)) return null;
+            lx /= rho;
+            ly /= rho;
+            double range = ex * lx + ey * ly; // the part of the disagreement that is along the line of sight
+            dx = RELOCALIZE_GAIN * (ex - range * lx) + RELOCALIZE_RANGE_GAIN * range * lx;
+            dy = RELOCALIZE_GAIN * (ey - range * ly) + RELOCALIZE_RANGE_GAIN * range * ly;
+        } else {
+            relocWhy = String.format("taken from the camera on the button (%.1f in)", off);
+        }
+        poseShifted(dx, dy);
         relocNotBefore = now + RELOCALIZE_SEC;
         relocLastS = now;
         relocDx = dx;

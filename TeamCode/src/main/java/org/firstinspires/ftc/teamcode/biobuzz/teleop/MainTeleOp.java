@@ -20,6 +20,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.teamcode.biobuzz.Alliance;
 import org.firstinspires.ftc.teamcode.biobuzz.Field;
 import org.firstinspires.ftc.teamcode.biobuzz.PoseStorage;
+import org.firstinspires.ftc.teamcode.biobuzz.RobotConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.auto.YessingAuto;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import java.util.List;
@@ -74,7 +75,17 @@ public class MainTeleOp extends OpMode {
     public static double RIGHT_STOP_OPEN = 1.0;
     // Shooting (G2 A, and the AUTO's volleys): the stoppers open first, and the feeder and intake
     // only start pushing this long after, once the stoppers have swung clear. 0 = together.
-    public static double STOPPER_OPEN_SEC = 0.2;
+    // (0.2 was not enough: the balls reached the stoppers before they were out of the way, 2026-11-28)
+    public static double STOPPER_OPEN_SEC = 0.4;
+    // ---- Re-locating by hand (gamepad 1), for when the aim has wandered:
+    // dpad UP = take the Limelight's word now, all of it (our up CELL must be in its picture).
+    // dpad DOWN held 0.5 s = the robot is pushed square into a field corner: x/y become that
+    // corner's (the nearest one, the robot's half-size from each wall, its heading taken to the
+    // nearest quarter turn to know which side is against which wall). The heading itself is kept.
+    // Refused if that would move the pose more than CORNER_MAX_JUMP_IN: a stray press out on
+    // the field must not throw the pose into a corner. Use the Limelight button for more.
+    // The half-sizes are RobotConstants.ROBOT_HALF_LENGTH_IN / ROBOT_HALF_WIDTH_IN: measure them.
+    public static double CORNER_MAX_JUMP_IN = 36.0;
     // Assumed physical travel of full shovel movement for 5-degree raise steps.
     public static double SHOVEL_DEPLOY_DEG = 170.0;
     public static double SHOVEL_RAISE_STEP_DEG = 5.0;
@@ -208,6 +219,9 @@ public class MainTeleOp extends OpMode {
     private boolean prevG2Stick=false, prevG2Back=false, prevG2Y=false, prevG2X=false;
     private boolean prevG2L=false, prevG2R=false, prevG1Y=false;
     private double shootSince=Double.NaN; // when G2 A went down
+    private double limelightAskedUntil=-1, cornerHeldSince=Double.NaN;
+    private boolean prevG1Up=false;
+    private String relocateNote="";
     private boolean prevG1Lb=false, prevG1Left=false, prevG1Right=false, prevG1ShovelTrigger=false, prevG1ZeroHeading=false;
     private double lastSec=0, lastShooterError=0, shooterIntegral=0, shooterPower=0;
     private double kickUntil=-1, headingTarget=0, headingPrevErr=0;
@@ -436,6 +450,30 @@ public class MainTeleOp extends OpMode {
         turretControl.update(gamepad2.left_stick_x,pose,now);
         // The Limelight's occasional word on where the robot is (see RELOCALIZE_SEC).
         double[] fix=turretControl.poseCorrection(now);
+        // G1 dpad up: the Limelight's word now, in full. Asked for 3 s, taken as soon as it can see.
+        if(edge(gamepad1.dpad_up,prevG1Up))limelightAskedUntil=now+3.0;
+        prevG1Up=gamepad1.dpad_up;
+        if(fix==null&&now<limelightAskedUntil){
+            fix=turretControl.poseCorrectionNow(now);
+            if(fix!=null){limelightAskedUntil=-1;gamepad1.rumble(250);relocateNote=String.format("Limelight button: moved %.1f in",Math.hypot(fix[0],fix[1]));}
+        }
+        // G1 dpad down held 0.5 s: the robot is square in the nearest field corner.
+        if(!gamepad1.dpad_down)cornerHeldSince=Double.NaN;
+        else if(Double.isNaN(cornerHeldSince))cornerHeldSince=now;
+        else if(fix==null&&now-cornerHeldSince>=0.5){
+            cornerHeldSince=Double.POSITIVE_INFINITY; // once per press
+            double quarter=Math.round(pose.getHeading()/(Math.PI/2))*(Math.PI/2);
+            double c=Math.abs(Math.cos(quarter)),s=Math.abs(Math.sin(quarter));
+            double fromWallX=c*RobotConstants.ROBOT_HALF_LENGTH_IN+s*RobotConstants.ROBOT_HALF_WIDTH_IN;
+            double fromWallY=s*RobotConstants.ROBOT_HALF_LENGTH_IN+c*RobotConstants.ROBOT_HALF_WIDTH_IN;
+            double dx=(pose.getX()<72?fromWallX:144-fromWallX)-pose.getX(),dy=(pose.getY()<72?fromWallY:144-fromWallY)-pose.getY();
+            if(Math.hypot(dx,dy)<=CORNER_MAX_JUMP_IN){
+                fix=new double[]{dx,dy};
+                turretControl.poseShifted(dx,dy);
+                gamepad1.rumble(250);
+                relocateNote=String.format("corner: moved %.1f in",Math.hypot(dx,dy));
+            }else relocateNote=String.format("corner REFUSED: %.0f in from the nearest corner (limit %.0f)",Math.hypot(dx,dy),CORNER_MAX_JUMP_IN);
+        }
         if(fix!=null){
             follower.setPose(new Pose(pose.getX()+fix[0],pose.getY()+fix[1],pose.getHeading()));
             // not a movement: no speed spike, and SHOOT/HOLD keeps the robot where it stands
@@ -478,6 +516,9 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Field pose",String.format("x %.1f  y %.1f  heading %.0f deg (the aim is only as right as this)",
                 pose.getX(),pose.getY(),Math.toDegrees(pose.getHeading())));
         telemetry.addData("Limelight re-locating",turretControl.getRelocalizeNote(now));
+        telemetry.addData("Re-locate buttons",String.format("G1 dpad up = Limelight now, dpad down held = corner. %s",relocateNote));
+        // odometry's travel against the camera's: well off 1.00 = the pods read long or short
+        if(!USE_LIMELIGHT)telemetry.addData("Odometry",turretControl.getOdometryNote());
         if(USE_LIMELIGHT){
         telemetry.addData("Tag height",String.format("%.0f in (up CELL = %.0f, down = %.0f)%s",turretControl.getTagHeightIn(),
                 TAG_HEIGHT_UP_IN,TAG_HEIGHT_DOWN_IN,turretControl.isOfficialGeometry()?"":" - HIVE not confirmed yet"));
@@ -510,6 +551,7 @@ public class MainTeleOp extends OpMode {
                 :String.format("%.0f deg off straight-on%s",shotAngle,shotAngle>60?" - TOO FAR TO THE SIDE":""));
         telemetry.addLine("G1 A hold SHOOT/HOLD; release DRIVE; heading hold ALWAYS ON");
         telemetry.addLine("G1 Dpad L/R turn sensitivity; LT shovel toggle; RT stick forward = robot's facing; LB shovel +5deg raise");
+        telemetry.addLine("G1 Dpad UP re-locate from the Limelight; Dpad DOWN held 0.5 s re-locate in the nearest corner");
         telemetry.addLine("G2 X auto/manual RPM, Y cell, A hold open stoppers + full feed");
         telemetry.addLine("G2 left stick button: tap = auto-aim on / retry, hold 0.5 s = manual");
         telemetry.addLine("No two-minute auto-shutoff; Driver Station STOP ends TeleOp");
@@ -741,6 +783,8 @@ public class MainTeleOp extends OpMode {
         public boolean isAimed(double now) { return tracker.isAimed(now, lastAngle); }
         public String status() { return tracker.status(); }
         public double[] poseCorrection(double now) { return tracker.poseCorrection(now); }
+        public double[] poseCorrectionNow(double now) { return limelight == null ? null : tracker.poseCorrectionNow(now); }
+        public void poseShifted(double dx, double dy) { tracker.poseShifted(dx, dy); }
         public double getLeadIn() { return tracker.getLeadIn(); }
         public String getRelocalizeNote(double now) {
             return USE_LIMELIGHT ? "off (the camera is aiming)" : !(RELOCALIZE_SEC > 0) ? "off (RELOCALIZE_SEC = 0)"

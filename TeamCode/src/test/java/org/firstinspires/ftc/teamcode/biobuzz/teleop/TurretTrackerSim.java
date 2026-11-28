@@ -156,6 +156,7 @@ public final class TurretTrackerSim {
         boolean lead;                                   // S19: the tracker leads its aim for the robot's motion
         double odoNoise;                                // S19: jitter on the reported position, inches (std)
         int frameMs = FRAME_MS, loopMs = 0;             // S19: camera faster than a slow OpMode loop, as on the robot
+        double buttonAt = Double.NaN;                   // S18: the driver holds the re-locate button from then until it takes
         double startErrX, startErrY;                    // S18: odometry was started this far from where the robot really is
         Eval eval;
 
@@ -201,6 +202,7 @@ public final class TurretTrackerSim {
         double trueAng = 0; // where the turret really points (reported units); ang is the encoder
         double odoX = 0, odoY = 0, prevQx = Double.NaN, prevQy = 0;
         double fixX = r.startErrX, fixY = r.startErrY; // odometry's position error: start error + the tracker's corrections
+        double buttonFrom = Double.isNaN(r.buttonAt) ? Double.POSITIVE_INFINITY : r.buttonAt;
         double[] p0 = r.motion.apply(0);
         ArrayDeque<Cap> queue = new ArrayDeque<>();
         Cap held = null;
@@ -270,6 +272,10 @@ public final class TurretTrackerSim {
                 if (Double.isNaN(out) || Math.abs(out) > 1) { res.fault = "bad power " + out; break; }
                 power = out;
                 double[] fix = tr.poseCorrection(t); // the OpMode adds it to the Pinpoint's position
+                if (fix == null && t >= buttonFrom) {
+                    fix = tr.poseCorrectionNow(t);
+                    if (fix != null) buttonFrom = Double.POSITIVE_INFINITY;
+                }
                 if (fix != null) { fixX += fix[0]; fixY += fix[1]; }
 
                 S x = new S();
@@ -518,11 +524,14 @@ public final class TurretTrackerSim {
                 // Odometry started in the wrong place (robot set down off its mark, or knocked):
                 // aimed by odometry all the same, the camera must bring the pose back once the
                 // robot stands still, and leave it alone while the tags are hidden.
-                for (boolean blue : new boolean[]{false, true}) for (boolean hidden : new boolean[]{false, true}) {
-                    Run r = make(base, "S18-" + (blue ? "blue" : "red") + (hidden ? "-hid" : ""), e, f, seed);
+                // "-btn": 40 in out, far more than it will correct by itself; the driver's button takes it.
+                for (boolean blue : new boolean[]{false, true}) for (String kind : new String[]{"", "-hid", "-btn"}) {
+                    boolean hidden = kind.equals("-hid"), button = kind.equals("-btn");
+                    Run r = make(base, "S18-" + (blue ? "blue" : "red") + kind, e, f, seed);
                     r.blue = blue; r.toldAudience = !blue; r.odomOnly = true; r.drift = true;
-                    r.startErrX = 6; r.startErrY = -5;
+                    r.startErrX = button ? 30 : 6; r.startErrY = button ? -26 : -5;
                     if (hidden) { r.hideFrom = 0; r.hideTo = 1e9; }
+                    if (button) { r.hideFrom = 0; r.hideTo = 3; r.buttonAt = 7; } // (tags in view from 3 s; nothing may happen until the button at 7 s)
                     still(r, 80, 25, 20, 24, null);
                     DoubleFunction<double[]> m = r.motion;
                     r.motion = t -> {
@@ -536,6 +545,11 @@ public final class TurretTrackerSim {
                         double pe = maxAbs(s, 21, 24, x -> x.poseErr), start = Math.hypot(rr.startErrX, rr.startErrY);
                         // (the part of the error along the line of sight comes back slowly: half by now is enough)
                         ok[0] = hidden ? Math.abs(pe - start) < 1e-9 : before <= SS_MAX && after <= SS_MAX && pe <= 0.5 * start;
+                        if (button) { // untouched until the button, then right at once
+                            double untouched = maxAbs(s, 0, 6.9, x -> x.poseErr - start), took = maxAbs(s, 7.5, 12, x -> x.poseErr);
+                            ok[0] = untouched < 1e-9 && took <= 3.0 && before <= SS_MAX && after <= SS_MAX;
+                            return fmt("pose %.1f in: untouched before the button, %.2f in after; err before move=%.2f after=%.2f", start, took, before, after);
+                        }
                         return fmt("err before move=%.2f after=%.2f pose %.1f -> %.2f in", before, after, start, pe);
                     };
                     L.add(r);

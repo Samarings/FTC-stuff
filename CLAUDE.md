@@ -45,6 +45,10 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   silent Limelight changes nothing.
 - The TeleOp starts odometry from `YessingAuto`'s last pose and turret zero (`PoseStorage`,
   INIT within 60 s of the AUTO), else from the AUTO's start pose with the turret zeroed at INIT.
+- Re-locating by hand, gamepad 1: dpad up = the Limelight's word now, in full
+  (`poseCorrectionNow`); dpad down held 0.5 s = the robot is square in the nearest field
+  corner (x/y only, uses `RobotConstants.ROBOT_HALF_LENGTH_IN/WIDTH_IN`, refused beyond
+  `CORNER_MAX_JUMP_IN`).
 - Shooting on the move (`MainTeleOp.SHOT_LEAD_SCALE`, `TurretTracker.LEAD_SCALE`): the aim
   point and the reported distance are moved back by robot velocity x the ball's time in the
   air (from `SHOT_ANGLE_DEG` and the rise to the entry point). Simulator run S19 fires balls.
