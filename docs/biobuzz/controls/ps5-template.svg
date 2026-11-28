@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ANCHORS (viewBox 0 0 1600 1000, exact centre of each control; leader lines end here)
+btn-l2: 600, 267
+btn-l1: 600, 308
+btn-r2: 1000, 267
+btn-r1: 1000, 308
+btn-create: 658, 362
+btn-options: 942, 362
+touchpad: 800, 381
+dpad-up: 560, 417
+dpad-down: 560, 483
+dpad-left: 527, 450
+dpad-right: 593, 450
+btn-triangle: 1040, 414
+btn-circle: 1076, 450
+btn-cross: 1040, 486
+btn-square: 1004, 450
+stick-left: 720, 575
+stick-right: 880, 575
+btn-ps: 800, 520
+(extra, not required: btn-mute: 800, 585)
+-->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <rect x="0" y="0" width="1600" height="1000" fill="#FFFFFF"/>
+  <g id="controller" stroke="#555" stroke-width="3" stroke-linejoin="round">
+    <!-- body (drawn first so shoulder tabs sit on top) -->
+    <path id="body" fill="#F4F4F6" d="M 800 322
+      C 880 322 960 320 1040 326
+      C 1085 335 1110 400 1112 470
+      C 1114 560 1112 650 1090 715
+      C 1075 752 1035 758 1010 732
+      C 985 705 960 672 920 664
+      C 880 660 840 662 800 662
+      C 760 662 720 660 680 664
+      C 640 672 615 705 590 732
+      C 565 758 525 752 510 715
+      C 488 650 486 560 488 470
+      C 490 400 515 335 560 326
+      C 640 320 720 322 800 322 Z"/>
+    <path id="centre-panel" fill="#2B2B30" stroke="none" d="M 640 326
+      C 720 318 880 318 960 326
+      L 970 400 C 974 470 972 560 958 600
+      C 948 635 936 642 922 646
+      C 880 652 720 652 678 646
+      C 664 642 652 635 642 600
+      C 628 560 626 470 630 400 Z"/>
+
+    <!-- shoulder buttons -->
+    <rect id="btn-l2" x="550" y="250" width="100" height="34" rx="14" fill="#3A3A40"/>
+    <rect id="btn-r2" x="950" y="250" width="100" height="34" rx="14" fill="#3A3A40"/>
+    <rect id="btn-l1" x="535" y="290" width="130" height="36" rx="16" fill="#E8E8EC"/>
+    <rect id="btn-r1" x="935" y="290" width="130" height="36" rx="16" fill="#E8E8EC"/>
+
+    <!-- touchpad, create, options -->
+    <path id="touchpad" fill="#E3E3E8" d="M 676 340 Q 676 330 690 330 L 910 330 Q 924 330 924 340
+      L 906 420 Q 903 432 890 432 L 710 432 Q 697 432 694 420 Z"/>
+    <rect id="btn-create" x="648" y="340" width="20" height="44" rx="10" fill="#C8C8CE"/>
+    <rect id="btn-options" x="932" y="340" width="20" height="44" rx="10" fill="#C8C8CE"/>
+
+    <!-- d-pad: four separate keys around a centre cell -->
+    <g id="dpad" fill="#FAFAFA" stroke-width="2.5">
+      <rect id="dpad-up" x="547" y="403" width="26" height="28" rx="6"/>
+      <rect id="dpad-down" x="547" y="469" width="26" height="28" rx="6"/>
+      <rect id="dpad-left" x="513" y="437" width="28" height="26" rx="6"/>
+      <rect id="dpad-right" x="579" y="437" width="28" height="26" rx="6"/>
+      <circle cx="560" cy="450" r="8" fill="#D0D0D6"/>
+    </g>
+
+    <!-- face buttons with stroke-only symbols -->
+    <g id="face-buttons" fill="#FAFAFA" stroke-width="2.5">
+      <g id="btn-triangle"><circle cx="1040" cy="414" r="18"/>
+        <path d="M 1040 405 L 1048.5 420 L 1031.5 420 Z" fill="none" stroke-width="2.5"/></g>
+      <g id="btn-circle"><circle cx="1076" cy="450" r="18"/>
+        <circle cx="1076" cy="450" r="8" fill="none"/></g>
+      <g id="btn-cross"><circle cx="1040" cy="486" r="18"/>
+        <path d="M 1033 479 L 1047 493 M 1047 479 L 1033 493" fill="none"/></g>
+      <g id="btn-square"><circle cx="1004" cy="450" r="18"/>
+        <rect x="997" y="443" width="14" height="14" fill="none"/></g>
+    </g>
+
+    <!-- sticks -->
+    <g id="stick-left"><circle cx="720" cy="575" r="44" fill="#1A1A1E" stroke="#8A8A92"/>
+      <circle cx="720" cy="575" r="30" fill="#3A3A40" stroke="#8A8A92" stroke-width="2"/>
+      <circle cx="720" cy="575" r="16" fill="#55555C" stroke="#8A8A92" stroke-width="2"/></g>
+    <g id="stick-right"><circle cx="880" cy="575" r="44" fill="#1A1A1E" stroke="#8A8A92"/>
+      <circle cx="880" cy="575" r="30" fill="#3A3A40" stroke="#8A8A92" stroke-width="2"/>
+      <circle cx="880" cy="575" r="16" fill="#55555C" stroke="#8A8A92" stroke-width="2"/></g>
+
+    <!-- PS and mute -->
+    <g id="btn-ps"><circle cx="800" cy="520" r="15" fill="#3A3A40" stroke="#8A8A92"/>
+      <circle cx="800" cy="520" r="7" fill="none" stroke="#8A8A92" stroke-width="2"/></g>
+    <rect id="btn-mute" x="786" y="581" width="28" height="8" rx="4" fill="#3A3A40" stroke="#8A8A92" stroke-width="2"/>
+  </g>
+</svg>

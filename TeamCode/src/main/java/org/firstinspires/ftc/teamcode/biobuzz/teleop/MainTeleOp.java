@@ -124,8 +124,8 @@ public class MainTeleOp extends OpMode {
     // 2026-11-20, Limelight working: 2300 RPM scores from a screen Distance of 50 in
     // (this replaced an earlier 57 in -> 2400). Used when RPM_POINTS is empty or range is lost.
     public static double DISTANCE_REFERENCE_IN = 50.0;
-    public static double RPM_REFERENCE = 2300.0;
-    public static double MANUAL_RPM_START=2400.0, MANUAL_RPM_STEP=50.0;
+    public static double RPM_REFERENCE = 2275.0; // (all shot RPMs lowered by 25, 2026-11-28: shots were going high)
+    public static double MANUAL_RPM_START=2375.0, MANUAL_RPM_STEP=25.0; // (step was 50)
     // ---- AUTO RPM from shots the team measured: distance (the "Distance" on the driver screen,
     // inches), then the RPM that scores from there; pairs, nearest first. Between two points the
     // RPM is read off the straight line joining them, and past either end that line carries on.
@@ -137,15 +137,23 @@ public class MainTeleOp extends OpMode {
     // (31.6, 9.9) -> 2250 and (10.2, 14.3) -> 2300. Red's audience opening is at (59.25, 54.63),
     // so those are 52.6 in and 63.5 in. (They replace 50 -> 2300 and 65 -> 2400, which were
     // distances read off the camera.)
-    public static double[] RPM_POINTS = {52.6, 2250, 63.5, 2300};
-    // Aim this far BEHIND the opening point, into the CELL (inches). Measured 2026-11-20: from the
-    // field corner (65 in, about 47 deg off square) shots only scored with the aim trimmed 5.5 deg
-    // toward the HIVE, which is this much depth. Nothing changes square-on; the turn grows with
-    // the diagonal, toward the HIVE from either side. Distance and RPM are not affected.
-    public static double AIM_DEEPER_IN = 9.4;
-    // Driver aim trim, degrees to the RIGHT seen from behind the shot (G2 right stick: tap
-    // left / right = 0.5 deg). For a shot that leaves a little off the camera's line.
-    public static double AIM_TRIM_RIGHT_DEG = 0.0, AIM_TRIM_STEP_DEG = 0.5;
+    public static double[] RPM_POINTS = {52.6, 2225, 63.5, 2275}; // (each 25 below the two shots above: the team found every RPM a little high)
+    // Aim this far BEHIND the opening point, into the CELL (inches). 0 = at the opening.
+    // It was 9.4 until 2026-11-28, from one shot on 2026-11-20: from the red audience corner
+    // (65 in, 47 deg off square, LEFT of the opening) shots only scored with the aim 5.5 deg
+    // further left, and that was written down as depth. Depth turns the aim left from the left
+    // and RIGHT from the right, nothing square-on. But the robot shoots to the right of where
+    // the turret points from everywhere (team, 2026-11-28): fine from the left, where depth
+    // happened to cancel it, and from the right the two added up to 11 deg or more and the
+    // balls hit the right side of the HIVE. So the correction is now a plain angle, below.
+    public static double AIM_DEEPER_IN = 0.0;
+    // Aim trim, degrees to the RIGHT seen from behind the shot; negative = left. The same
+    // from every position. The driver moves it with the G2 right stick (0.5 deg a tap).
+    // Starts 6.5 left: the 5.5 measured on 2026-11-20 plus 1, because shots were still a
+    // little right from the left side with depth giving 4.5 to 6 there. If every shot is
+    // off the same way, this is the number to change. What it is correcting is most likely
+    // the turret not sitting exactly straight ahead at INIT, or the wheel throwing right.
+    public static double AIM_TRIM_RIGHT_DEG = -6.5, AIM_TRIM_STEP_DEG = 0.5;
     // Added to the distance before it is looked up, for when the screen reads consistently more
     // or less than your tape.
     public static double DISTANCE_TRIM_IN = 0.0;
@@ -440,7 +448,7 @@ public class MainTeleOp extends OpMode {
         if(edge(gamepad2.back,prevG2Back))idleOn=!idleOn;prevG2Back=gamepad2.back;
         // D-pad left/right adjusts MANUAL RPM ONLY, even while auto mode is selected.
         int nudge=gamepad2.right_stick_x>0.7?1:gamepad2.right_stick_x<-0.7?-1:0;
-        if(nudge!=0&&prevAimNudge==0)AIM_TRIM_RIGHT_DEG=Range.clip(AIM_TRIM_RIGHT_DEG+nudge*AIM_TRIM_STEP_DEG,-10,10);
+        if(nudge!=0&&prevAimNudge==0)AIM_TRIM_RIGHT_DEG=Range.clip(AIM_TRIM_RIGHT_DEG+nudge*AIM_TRIM_STEP_DEG,-15,15);
         prevAimNudge=nudge;
         if(edge(gamepad2.dpad_left,prevG2L))manualRpm=Range.clip(manualRpm-MANUAL_RPM_STEP,0,SHOOTER_MAX_RPM);
         prevG2L=gamepad2.dpad_left;
@@ -532,7 +540,8 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Shooter PIDF",String.format("P %.6f I %.6f D %.6f F %.6f",SHOOTER_P,SHOOTER_I,SHOOTER_D,SHOOTER_F));
         telemetry.addData("Shooter RPM target/actual",String.format("%.0f / %.0f",shooterTarget,shooterMeasured));
         telemetry.addData("RPM mode",String.format("%s | manual %.0f",autoRpm?"AUTO":"MANUAL",manualRpm));
-        telemetry.addData("Aim trim",String.format("%.1f deg right (G2 right stick left/right)",AIM_TRIM_RIGHT_DEG));
+        telemetry.addData("Aim trim",String.format("%.1f deg %s (G2 right stick left/right; the same from every position)",
+                Math.abs(AIM_TRIM_RIGHT_DEG),AIM_TRIM_RIGHT_DEG<0?"LEFT":"right"));
         telemetry.addData("Distance/RPM",String.format("%.1f in / %.0f rpm",dist,rpm));
         telemetry.addData("Shot lead",String.format("%.1f in for the robot's motion (SHOT_LEAD_SCALE %.2f)",turretControl.getLeadIn(),SHOT_LEAD_SCALE));
         telemetry.addData("Shovel",String.format("%s %.0f deg",shovelDeployed?"DEPLOYED":"RETRACTED",shovelAngleDeg));

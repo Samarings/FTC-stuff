@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ANCHORS (viewBox 0 0 1600 1000, exact centre of each control; leader lines end here)
+btn-l2: 600, 267
+btn-l1: 600, 308
+btn-r2: 1000, 267
+btn-r1: 1000, 308
+btn-create: 658, 362
+btn-options: 942, 362
+touchpad: 800, 381
+dpad-up: 560, 417
+dpad-down: 560, 483
+dpad-left: 527, 450
+dpad-right: 593, 450
+btn-triangle: 1040, 414
+btn-circle: 1076, 450
+btn-cross: 1040, 486
+btn-square: 1004, 450
+stick-left: 720, 575
+stick-right: 880, 575
+btn-ps: 800, 520
+(extra, not required: btn-mute: 800, 585)
+-->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <rect x="0" y="0" width="1600" height="1000" fill="#FFFFFF"/>
+  <g id="controller" stroke="#555" stroke-width="3" stroke-linejoin="round">
+    <!-- body (drawn first so shoulder tabs sit on top) -->
+    <path id="body" fill="#F4F4F6" d="M 800 322
+      C 880 322 960 320 1040 326
+      C 1085 335 1110 400 1112 470
+      C 1114 560 1112 650 1090 715
+      C 1075 752 1035 758 1010 732
+      C 985 705 960 672 920 664
+      C 880 660 840 662 800 662
+      C 760 662 720 660 680 664
+      C 640 672 615 705 590 732
+      C 565 758 525 752 510 715
+      C 488 650 486 560 488 470
+      C 490 400 515 335 560 326
+      C 640 320 720 322 800 322 Z"/>
+    <path id="centre-panel" fill="#2B2B30" stroke="none" d="M 640 326
+      C 720 318 880 318 960 326
+      L 970 400 C 974 470 972 560 958 600
+      C 948 635 936 642 922 646
+      C 880 652 720 652 678 646
+      C 664 642 652 635 642 600
+      C 628 560 626 470 630 400 Z"/>
+
+    <!-- shoulder buttons -->
+    <rect id="btn-l2" x="550" y="250" width="100" height="34" rx="14" fill="#3A3A40"/>
+    <rect id="btn-r2" x="950" y="250" width="100" height="34" rx="14" fill="#3A3A40"/>
+    <rect id="btn-l1" x="535" y="290" width="130" height="36" rx="16" fill="#E8E8EC"/>
+    <rect id="btn-r1" x="935" y="290" width="130" height="36" rx="16" fill="#E8E8EC"/>
+
+    <!-- touchpad, create, options -->
+    <path id="touchpad" fill="#E3E3E8" d="M 676 340 Q 676 330 690 330 L 910 330 Q 924 330 924 340
+      L 906 420 Q 903 432 890 432 L 710 432 Q 697 432 694 420 Z"/>
+    <rect id="btn-create" x="648" y="340" width="20" height="44" rx="10" fill="#C8C8CE"/>
+    <rect id="btn-options" x="932" y="340" width="20" height="44" rx="10" fill="#C8C8CE"/>
+
+    <!-- d-pad: four separate keys around a centre cell -->
+    <g id="dpad" fill="#FAFAFA" stroke-width="2.5">
+      <rect id="dpad-up" x="547" y="403" width="26" height="28" rx="6"/>
+      <rect id="dpad-down" x="547" y="469" width="26" height="28" rx="6"/>
+      <rect id="dpad-left" x="513" y="437" width="28" height="26" rx="6"/>
+      <rect id="dpad-right" x="579" y="437" width="28" height="26" rx="6"/>
+      <circle cx="560" cy="450" r="8" fill="#D0D0D6"/>
+    </g>
+
+    <!-- face buttons with stroke-only symbols -->
+    <g id="face-buttons" fill="#FAFAFA" stroke-width="2.5">
+      <g id="btn-triangle"><circle cx="1040" cy="414" r="18"/>
+        <path d="M 1040 405 L 1048.5 420 L 1031.5 420 Z" fill="none" stroke-width="2.5"/></g>
+      <g id="btn-circle"><circle cx="1076" cy="450" r="18"/>
+        <circle cx="1076" cy="450" r="8" fill="none"/></g>
+      <g id="btn-cross"><circle cx="1040" cy="486" r="18"/>
+        <path d="M 1033 479 L 1047 493 M 1047 479 L 1033 493" fill="none"/></g>
+      <g id="btn-square"><circle cx="1004" cy="450" r="18"/>
+        <rect x="997" y="443" width="14" height="14" fill="none"/></g>
+    </g>
+
+    <!-- sticks -->
+    <g id="stick-left"><circle cx="720" cy="575" r="44" fill="#1A1A1E" stroke="#8A8A92"/>
+      <circle cx="720" cy="575" r="30" fill="#3A3A40" stroke="#8A8A92" stroke-width="2"/>
+      <circle cx="720" cy="575" r="16" fill="#55555C" stroke="#8A8A92" stroke-width="2"/></g>
+    <g id="stick-right"><circle cx="880" cy="575" r="44" fill="#1A1A1E" stroke="#8A8A92"/>
+      <circle cx="880" cy="575" r="30" fill="#3A3A40" stroke="#8A8A92" stroke-width="2"/>
+      <circle cx="880" cy="575" r="16" fill="#55555C" stroke="#8A8A92" stroke-width="2"/></g>
+
+    <!-- PS and mute -->
+    <g id="btn-ps"><circle cx="800" cy="520" r="15" fill="#3A3A40" stroke="#8A8A92"/>
+      <circle cx="800" cy="520" r="7" fill="none" stroke="#8A8A92" stroke-width="2"/></g>
+    <rect id="btn-mute" x="786" y="581" width="28" height="8" rx="4" fill="#3A3A40" stroke="#8A8A92" stroke-width="2"/>
+  </g>
+<g id="callouts" font-family="Arial, Helvetica, sans-serif" fill="#111">
+<text x="40" y="62" font-size="40" font-weight="bold">GAMEPAD 2 — OPERATOR</text>
+<text x="40" y="94" font-size="20" fill="#555">Yessing teleop · PS5 controller · during the match</text>
+<polyline points="410.0,159.0 440.0,159.0 600.0,267.0" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="410.0,248.5 440.0,248.5 600.0,308.0" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="410.0,349.0 440.0,349.0 658.0,362.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="410.0,429.5 545.0,429.5 560.0,417.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<polyline points="410.0,429.5 545.0,429.5 560.0,483.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<polyline points="410.0,532.0 527.0,532.0 527.0,450.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="410.0,532.0 620.0,532.0 593.0,450.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="410.0,643.5 440.0,643.5 720.0,575.0" fill="none" stroke="#6A1B9A" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="410.0,755.0 440.0,755.0 690.0,600.0" fill="none" stroke="#6A1B9A" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,159.0 1160.0,159.0 1000.0,267.0" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,233.9 1160.0,233.9 1000.0,308.0" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,299.8 1160.0,299.8 942.0,362.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<polyline points="1190.0,365.6 1160.0,365.6 1040.0,414.0" fill="none" stroke="#6A1B9A" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,440.5 1160.0,440.5 1076.0,450.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<polyline points="1190.0,489.4 1160.0,489.4 1004.0,450.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,590.2 1160.0,590.2 1040.0,486.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,673.1 1160.0,673.1 880.0,575.0" fill="none" stroke="#6A1B9A" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,775.0 1160.0,775.0 910.0,600.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<circle cx="600" cy="267" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
+<circle cx="600" cy="308" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
+<circle cx="658" cy="362" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
+<circle cx="560" cy="417" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<circle cx="560" cy="483" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<circle cx="527" cy="450" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
+<circle cx="593" cy="450" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
+<circle cx="720" cy="575" r="6" fill="#6A1B9A" stroke="#FFF" stroke-width="2"/>
+<circle cx="690" cy="600" r="6" fill="#6A1B9A" stroke="#FFF" stroke-width="2"/>
+<circle cx="1000" cy="267" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
+<circle cx="1000" cy="308" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
+<circle cx="942" cy="362" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<circle cx="1040" cy="414" r="6" fill="#6A1B9A" stroke="#FFF" stroke-width="2"/>
+<circle cx="1076" cy="450" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<circle cx="1004" cy="450" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
+<circle cx="1040" cy="486" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
+<circle cx="880" cy="575" r="6" fill="#6A1B9A" stroke="#FFF" stroke-width="2"/>
+<circle cx="910" cy="600" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<rect x="30" y="125.0" width="380" height="68.0" rx="10" fill="#FFF" stroke="#2E7D32" stroke-width="2.5"/>
+<rect x="40" y="133.0" width="42.3" height="28" rx="7" fill="#2E7D32"/>
+<text x="61.2" y="153.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">L2</text>
+<text x="94.3" y="154.0" font-size="20" font-weight="bold" fill="#111">Intake in</text>
+<text x="44" y="180.0" font-size="15" fill="#333">hold</text>
+<rect x="30" y="214.5" width="380" height="68.0" rx="10" fill="#FFF" stroke="#2E7D32" stroke-width="2.5"/>
+<rect x="40" y="222.5" width="42.3" height="28" rx="7" fill="#2E7D32"/>
+<text x="61.2" y="242.5" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">L1</text>
+<text x="94.3" y="243.5" font-size="20" font-weight="bold" fill="#111">Intake reverse (spit out)</text>
+<text x="44" y="269.5" font-size="15" fill="#333">hold</text>
+<rect x="30" y="304.0" width="380" height="90.0" rx="10" fill="#FFF" stroke="#C62828" stroke-width="2.5"/>
+<rect x="40" y="312.0" width="98.4" height="28" rx="7" fill="#C62828"/>
+<text x="89.2" y="332.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">CREATE</text>
+<text x="42.0" y="360.0" font-size="20" font-weight="bold" fill="#111">Flywheel idle spin on / off</text>
+<text x="44" y="381.0" font-size="15" fill="#333">press to toggle</text>
+<rect x="30" y="415.5" width="380" height="50.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="40" y="426.5" width="188.4" height="28" rx="7" fill="#9E9E9E"/>
+<text x="134.2" y="446.5" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">D-PAD UP / DOWN</text>
+<text x="240.4" y="447.5" font-size="20" font-weight="normal" fill="#777">not used</text>
+<rect x="30" y="487.0" width="380" height="90.0" rx="10" fill="#FFF" stroke="#C62828" stroke-width="2.5"/>
+<rect x="40" y="495.0" width="123.6" height="28" rx="7" fill="#C62828"/>
+<text x="101.8" y="515.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">D-PAD ◀ ▶</text>
+<text x="42.0" y="543.0" font-size="20" font-weight="bold" fill="#111">Manual RPM − 25 / + 25</text>
+<text x="44" y="564.0" font-size="15" fill="#333">left = slower, right = faster</text>
+<rect x="30" y="598.5" width="380" height="90.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
+<rect x="40" y="606.5" width="173.6" height="28" rx="7" fill="#6A1B9A"/>
+<text x="126.8" y="626.5" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">LEFT STICK ◀ ▶</text>
+<text x="42.0" y="654.5" font-size="20" font-weight="bold" fill="#111">Turn the turret by hand</text>
+<text x="44" y="675.5" font-size="15" fill="#333">only when the turret is in MANUAL</text>
+<rect x="30" y="710.0" width="380" height="90.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
+<rect x="40" y="718.0" width="160.4" height="28" rx="7" fill="#6A1B9A"/>
+<text x="120.2" y="738.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">L3 (press stick)</text>
+<text x="42.0" y="766.0" font-size="20" font-weight="bold" fill="#111">Turret AUTO / MANUAL</text>
+<text x="44" y="787.0" font-size="15" fill="#333">tap = auto-aim on (or retry) · hold 0.5 s = manual</text>
+<rect x="1190" y="125.0" width="380" height="68.0" rx="10" fill="#FFF" stroke="#2E7D32" stroke-width="2.5"/>
+<rect x="1200" y="133.0" width="44.4" height="28" rx="7" fill="#2E7D32"/>
+<text x="1222.2" y="153.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">R2</text>
+<text x="1256.4" y="154.0" font-size="20" font-weight="bold" fill="#111">Feeder forward</text>
+<text x="1204" y="180.0" font-size="15" fill="#333">hold; more squeeze = faster</text>
+<rect x="1190" y="199.9" width="380" height="68.0" rx="10" fill="#FFF" stroke="#2E7D32" stroke-width="2.5"/>
+<rect x="1200" y="207.9" width="44.4" height="28" rx="7" fill="#2E7D32"/>
+<text x="1222.2" y="227.9" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">R1</text>
+<text x="1256.4" y="228.9" font-size="20" font-weight="bold" fill="#111">Feeder reverse</text>
+<text x="1204" y="254.9" font-size="15" fill="#333">hold</text>
+<rect x="1190" y="274.8" width="380" height="50.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1200" y="285.8" width="106.1" height="28" rx="7" fill="#9E9E9E"/>
+<text x="1253.0" y="305.8" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">OPTIONS</text>
+<text x="1318.1" y="306.8" font-size="20" font-weight="normal" fill="#777">not used</text>
+<rect x="1190" y="331.6" width="380" height="68.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
+<rect x="1200" y="339.6" width="141.2" height="28" rx="7" fill="#6A1B9A"/>
+<text x="1270.6" y="359.6" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">TRIANGLE △</text>
+<text x="1353.2" y="360.6" font-size="20" font-weight="bold" fill="#111">Switch CELL</text>
+<text x="1204" y="386.6" font-size="15" fill="#333">press after a TIP: the other CELL is up now</text>
+<rect x="1190" y="406.5" width="380" height="68.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1200" y="414.5" width="111.8" height="28" rx="7" fill="#9E9E9E"/>
+<text x="1255.9" y="434.5" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">CIRCLE ○</text>
+<text x="1323.8" y="435.5" font-size="20" font-weight="normal" fill="#777">not used</text>
+<text x="1204" y="461.5" font-size="15" fill="#333">left empty on purpose: it is next to SHOOT</text>
+<rect x="1190" y="481.4" width="380" height="90.0" rx="10" fill="#FFF" stroke="#C62828" stroke-width="2.5"/>
+<rect x="1200" y="489.4" width="122.5" height="28" rx="7" fill="#C62828"/>
+<text x="1261.2" y="509.4" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">SQUARE □</text>
+<text x="1202.0" y="537.4" font-size="20" font-weight="bold" fill="#111">RPM mode: AUTO ↔ MANUAL</text>
+<text x="1204" y="558.4" font-size="15" fill="#333">press to toggle</text>
+<rect x="1190" y="578.2" width="380" height="68.0" rx="10" fill="#FFF" stroke="#C62828" stroke-width="2.5"/>
+<rect x="1200" y="586.2" width="111.6" height="28" rx="7" fill="#C62828"/>
+<text x="1255.8" y="606.2" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">CROSS ✕</text>
+<text x="1323.6" y="607.2" font-size="20" font-weight="bold" fill="#111">HOLD TO SHOOT</text>
+<text x="1204" y="633.2" font-size="15" fill="#333">stoppers open, then feeder + intake run</text>
+<rect x="1190" y="653.1" width="380" height="90.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
+<rect x="1200" y="661.1" width="185.2" height="28" rx="7" fill="#6A1B9A"/>
+<text x="1292.6" y="681.1" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">RIGHT STICK ◀ ▶</text>
+<text x="1202.0" y="709.1" font-size="20" font-weight="bold" fill="#111">Aim trim 0.5° left / right</text>
+<text x="1204" y="730.1" font-size="15" fill="#333">flick the stick fully left or right, once per step</text>
+<rect x="1190" y="750.0" width="380" height="50.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1200" y="761.0" width="162.5" height="28" rx="7" fill="#9E9E9E"/>
+<text x="1281.3" y="781.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">R3 (press stick)</text>
+<text x="1374.5" y="782.0" font-size="20" font-weight="normal" fill="#777">not used</text>
+<rect x="610.7" y="823" width="16" height="16" rx="2" fill="#1565C0"/>
+<text x="634.7" y="835" font-size="16">Drive</text>
+<rect x="704.2" y="823" width="16" height="16" rx="2" fill="#C62828"/>
+<text x="728.2" y="835" font-size="16">Shoot / flywheel</text>
+<rect x="878.5" y="823" width="16" height="16" rx="2" fill="#6A1B9A"/>
+<text x="902.5" y="835" font-size="16">Turret / aim</text>
+<rect x="577.3" y="850" width="16" height="16" rx="2" fill="#2E7D32"/>
+<text x="601.3" y="862" font-size="16">Intake / feeder / shovel</text>
+<rect x="803.8" y="850" width="16" height="16" rx="2" fill="#EF6C00"/>
+<text x="827.8" y="862" font-size="16">Re-locate</text>
+<rect x="930.5" y="850" width="16" height="16" rx="2" fill="#FFF" stroke="#9E9E9E" stroke-width="2" stroke-dasharray="3 2.5"/>
+<text x="954.5" y="862" font-size="16">Not used</text>
+<rect x="30" y="900" width="1540" height="75" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
+<text x="52" y="931" font-size="17"><tspan font-weight="bold">From START:</tspan> the flywheel spins, AUTO RPM is on and the turret auto-aims by itself.&#160;&#160;&#160;·&#160;&#160;&#160;After a TIP press TRIANGLE △ so the turret aims at the CELL that is now up.</text>
+</g>
+</svg>

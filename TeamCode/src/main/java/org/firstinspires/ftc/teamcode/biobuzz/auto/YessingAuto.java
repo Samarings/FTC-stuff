@@ -141,7 +141,7 @@ public class YessingAuto extends OpMode {
 
     // ------------------------------------------------------------------ tunables
     /** First volley (start pose) and second volley (2350 went over the HIVE from the second pose). */
-    public static double SHOOT_RPM = 2400, SHOOT_2_RPM = 2425; // (1400 / 1425 were tried 2026-11-21: far too slow, the volleys failed)
+    public static double SHOOT_RPM = 2375, SHOOT_2_RPM = 2400; // (25 lower, 2026-11-28) (1400 / 1425 were tried 2026-11-21: far too slow, the volleys failed)
     /** Turret pre-aim at the start pose (clockwise) and at the second shooting pose (counter-clockwise). */
     public static double START_TURRET_CW_DEG = 25, SHOOT_TURRET_CCW_DEG = 27;
     /** How long the stoppers stay open with intake + feeder at full for each volley. */
