@@ -18,7 +18,7 @@ import java.util.List;
  *
  * Collection is skipped if the ball estimate says we still hold balls (G407, no sensor).
  */
-@Autonomous(name = "BIOBUZZ Preload + Flower", group = "BIOBUZZ", preselectTeleOp = "BIOBUZZ TeleOp")
+@Autonomous(name = "BIOBUZZ Preload + Flower", group = "BIOBUZZ", preselectTeleOp = "Yessing teleop")
 public class AutoPreloadFlower extends BiobuzzAutoBase {
 
     private boolean farWallFlower = false;

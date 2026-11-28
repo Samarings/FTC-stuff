@@ -20,7 +20,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.Robot;
  *
  * INIT (gamepad 1): X / B alliance, dpad up/down start spot, Y flips the starting up CELL.
  */
-@Autonomous(name = "BIOBUZZ Hold Still (no AUTO)", group = "BIOBUZZ", preselectTeleOp = "BIOBUZZ TeleOp")
+@Autonomous(name = "BIOBUZZ Hold Still (no AUTO)", group = "BIOBUZZ", preselectTeleOp = "Yessing teleop")
 public class AutoHoldStill extends OpMode {
     private Robot robot;
     private final Buttons buttons = new Buttons();

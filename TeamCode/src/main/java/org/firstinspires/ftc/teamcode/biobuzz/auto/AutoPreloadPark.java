@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
  * Baseline AUTO: leave the wall, shoot the 4 pre-loads at our up CELL, park in the LOADING
  * ZONE. LEAVE (3) + AUTO PARK (5), and with our partner's 4 pre-loads an AUTO TIP (20).
  */
-@Autonomous(name = "BIOBUZZ Preload + Park", group = "BIOBUZZ", preselectTeleOp = "BIOBUZZ TeleOp")
+@Autonomous(name = "BIOBUZZ Preload + Park", group = "BIOBUZZ", preselectTeleOp = "Yessing teleop")
 public class AutoPreloadPark extends BiobuzzAutoBase {
 
     @Override

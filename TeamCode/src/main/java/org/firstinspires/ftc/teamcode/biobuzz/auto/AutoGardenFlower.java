@@ -24,11 +24,11 @@ import java.util.List;
  * ZONE). Written for red; the engine converts every pose for blue.
  *
  * TeleOp hand-off: the engine saves pose, alliance, up CELL, TIP count and turret zero to
- * PoseStorage every loop, and "BIOBUZZ TeleOp" is pre-selected.
+ * PoseStorage every loop, and "Yessing teleop" is pre-selected.
  *
  * Collection is skipped if the ball estimate says we still hold balls (G407, no sensor).
  */
-@Autonomous(name = "BIOBUZZ Garden + Flower", group = "BIOBUZZ", preselectTeleOp = "BIOBUZZ TeleOp")
+@Autonomous(name = "BIOBUZZ Garden + Flower", group = "BIOBUZZ", preselectTeleOp = "Yessing teleop")
 public class AutoGardenFlower extends BiobuzzAutoBase {
 
     private boolean farWallFlower = true;

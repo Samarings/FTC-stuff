@@ -16,9 +16,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 public class Constants {
     public static FollowerConstants followerConstants = new FollowerConstants()
             .mass(10.3)
-            .forwardZeroPowerAcceleration(-41.723116)
-            .lateralZeroPowerAcceleration(-63.16341)
-            .translationalPIDFCoefficients(new PIDFCoefficients(0.225,0,0.0125,0.02))
+            .forwardZeroPowerAcceleration(-31.80711353333309)
+            .lateralZeroPowerAcceleration(-49.44524383534722)
+            .translationalPIDFCoefficients(new PIDFCoefficients(0.22,0,0.03,0.015))
             .headingPIDFCoefficients(new PIDFCoefficients(1,0,0.0007,0.025));
 
     public static MecanumConstants driveConstants = new MecanumConstants()
@@ -31,18 +31,18 @@ public class Constants {
             .leftRearMotorDirection(DcMotorSimple.Direction.REVERSE)
             .rightFrontMotorDirection(DcMotorSimple.Direction.FORWARD)
             .rightRearMotorDirection(DcMotorSimple.Direction.FORWARD)
-            .xVelocity(66.4513)
-            .yVelocity(54.589);
+            .xVelocity(67.57040237066315)
+            .yVelocity(57.18275463674951);
     public static PinpointConstants localizerConstants = new PinpointConstants()
-            // PLACEHOLDER (0, 0): pods assumed at the robot's rotation center. Measure from the
-            // rotation center to each pod (mm) and put the real values here, then check with the
-            // 10-spin test in "Localization Test" (position should barely move).
-            .forwardPodY(0)
-            .strafePodX(0)
+            // Calibrated by the team (2026-11-20): 12 mm and 90 mm. The signs are the ones this
+            // file already had; check with the 10-spin test in "Localization Test" (the position
+            // should barely move) and flip a sign if it drifts in a circle.
+            .forwardPodY(12)
+            .strafePodX(-90)
             .distanceUnit(DistanceUnit.MM)
             .hardwareMapName("pinpoint")
             .encoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD)
-            .forwardEncoderDirection(GoBildaPinpointDriver.EncoderDirection.FORWARD)
+            .forwardEncoderDirection(GoBildaPinpointDriver.EncoderDirection.REVERSED)
             .strafeEncoderDirection(GoBildaPinpointDriver.EncoderDirection.REVERSED);
     public static PathConstraints pathConstraints = new PathConstraints(0.99, 100, 1.056, 1);
 

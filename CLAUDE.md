@@ -34,6 +34,24 @@ prints one run over time, `--geom` the HIVE coordinates). **Run it after any cha
 of the tracker from the manual's figures; don't "fix" a failing run by editing the simulator's
 geometry.
 
+**"Yessing teleop" aims by odometry alone** (team decision 2026-11-28: the Limelight was not
+reliable). `MainTeleOp.USE_LIMELIGHT = false` sets `TurretTracker.ODOMETRY_ONLY`: the Pinpoint
+pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED_IN`,
+`OPENING_FROM_PIVOT_IN`), and the camera never moves the aim (simulator runs S17, S18).
+- The Limelight only re-locates (`MainTeleOp.RELOCALIZE_SEC`, `TurretTracker.poseCorrection`):
+  every few seconds, robot standing still and our up CELL in view, the pose's x/y moves part
+  of the way to where the camera's own map puts the robot. Never heading. It uses the tags'
+  camera-space positions, not MegaTag2, so the Limelight needs no field map. A missing or
+  silent Limelight changes nothing.
+- The TeleOp starts odometry from `YessingAuto`'s last pose and turret zero (`PoseStorage`,
+  INIT within 60 s of the AUTO), else from the AUTO's start pose with the turret zeroed at INIT.
+- Shooting on the move (`MainTeleOp.SHOT_LEAD_SCALE`, `TurretTracker.LEAD_SCALE`): the aim
+  point and the reported distance are moved back by robot velocity x the ball's time in the
+  air (from `SHOT_ANGLE_DEG` and the rise to the entry point). Simulator run S19 fires balls.
+- Never re-zero the pose in TeleOp: G1 RT only turns the sticks' frame (`driveForward`).
+- Nothing detects a TIP: the driver switches CELL with G2 Y.
+- The camera code is still there behind `USE_LIMELIGHT = true`; don't delete it unless asked.
+
 Tuned PIDF gains saved by the (now deleted) PIDF Tuner live in `/sdcard/FIRST/biobuzz_pidf.txt` on the Control
 Hub and OVERRIDE `RobotConstants` while that file exists.
 

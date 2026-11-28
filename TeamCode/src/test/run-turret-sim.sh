@@ -9,8 +9,8 @@ cd "$(dirname "$0")/../../.."
 lib() { find ~/.gradle/caches -path "$1" | head -1; }
 SEP=":"; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";";; esac
 CP="TeamCode/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes"
-for j in "$(lib '*/RobotCore-11.0.0/jars/classes.jar')" "$(lib '*/Hardware-11.0.0/jars/classes.jar')" \
-         "$(lib '*/com.pedropathing/core/*/core-*[0-9].jar')" \
+for j in "$(lib '*/RobotCore-12.0.0/jars/classes.jar')" "$(lib '*/Hardware-12.0.0/jars/classes.jar')" \
+         "$(lib '*/com.pedropathing/core/2.1.2/*/core-2.1.2.jar')" \
          "TeamCode/build/intermediates/assets/debug/mergeDebugAssets/java/android.jar"; do
   [ "$SEP" = ";" ] && j="$(cygpath -w "$j")"
   CP="$CP$SEP$j"

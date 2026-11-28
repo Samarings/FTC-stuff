@@ -8,71 +8,256 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
+import org.firstinspires.ftc.teamcode.biobuzz.Alliance;
+import org.firstinspires.ftc.teamcode.biobuzz.Field;
+import org.firstinspires.ftc.teamcode.biobuzz.PoseStorage;
+import org.firstinspires.ftc.teamcode.biobuzz.auto.YessingAuto;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
-import java.util.ArrayDeque;
 import java.util.List;
 
 /**
  * Cheetahs 25920 BIOBUZZ single-file TeleOp.
- * Uses Pedro Constants/Tuning unmodified. No old BIOBUZZ helpers or autonomous modes.
- * G2 left stick: manual turret; stick press: auto/ manual.
+ * Uses Pedro Constants/Tuning unmodified.
+ * THE TURRET AIMS BY ODOMETRY ALONE (USE_LIMELIGHT = false): the Pinpoint pose is the robot's
+ * field pose, the HIVE openings are fixed field points, and the turret is turned to face ours.
+ * The Limelight only re-locates: every few seconds (RELOCALIZE_SEC), with the robot standing
+ * still and our up CELL in view, the pose's x/y is moved part of the way to where the camera
+ * says the robot is. Never the heading, never the aim directly; no camera = nothing changes.
+ * So the pose must be right from the start: straight after "Yessing auto" it carries on from
+ * the AUTO's pose and turret zero; otherwise the robot must be placed on the AUTO's start pose
+ * (shown at INIT) with the turret facing straight ahead. Which CELL is up is the driver's call
+ * (G2 Y): nothing sees a TIP any more.
+ * G1 A held: SHOOT/HOLD active chassis pose lock. Released: DRIVE with gentle heading hold.
+ * Turret auto-aim and the flywheel are both ON from START. G2 left stick button: tap = auto-aim
+ * on / retry after a fault, hold 0.5 s = MANUAL (then left stick x turns the turret).
+ * INIT: G1 X = BLUE, B = RED. The turret aiming is in TurretTracker (tested off-robot:
+ * TeamCode/src/test/run-tracker-sim.sh). It aims at the up CELL's opening. With USE_LIMELIGHT
+ * it works as before: aim points learned from our tags, CELL switched by itself after a TIP.
  * Turret home = encoder count at OpMode INIT; allowed range +/-190 degrees.
  * WARNING: software-only limits cannot protect wiring if startup physical orientation is unsafe.
  * DO NOT run first tests with balls loaded. Confirm the drive gear ratio and sign on your machine.
  */
 @Configurable
-@TeleOp(name="BIOBUZZ Main TeleOp", group="BIOBUZZ")
+@TeleOp(name="Yessing teleop", group="BIOBUZZ")
 public class MainTeleOp extends OpMode {
     // Hardware configuration names
     public static String TURRET_NAME="turret", LIMELIGHT_NAME="limelight";
+    // false = aim by odometry alone. true = the old camera aiming. Read at INIT.
+    public static boolean USE_LIMELIGHT=false;
+    // Aiming by odometry: let the Limelight correct the pose (x/y only) at most this often,
+    // seconds. 0 = never, and then the Limelight is not even looked up. A Limelight that is
+    // missing or sends nothing changes nothing: the robot carries on by odometry.
+    public static double RELOCALIZE_SEC=3.0;
+    // INIT this soon after "Yessing auto" stopped = carry on from its pose and turret zero.
+    public static double AUTO_POSE_MAX_AGE_SEC=60.0;
     public static String SHOOTER_NAME="shooter", FEEDER_NAME="feeder", INTAKE_NAME="intake";
-    public static boolean INTAKE_REVERSED=true, FEEDER_REVERSED=true, SHOOTER_REVERSED=false;
+    public static String SHOVEL_RIGHT_NAME="shovelRight", SHOVEL_LEFT_NAME="shovelLeft";
+    public static String STOP_RIGHT_NAME="rightStop", STOP_LEFT_NAME="leftStop";
+    // Calibrated raw servo commands. All servos use FORWARD direction.
+    // These values were measured with the goBILDA servos in positional mode.
+    public static double SHOVEL_RIGHT_ZERO = 0.0;
+    public static double SHOVEL_RIGHT_DEPLOY = 0.66;
+    public static double SHOVEL_LEFT_ZERO = 1.0;
+    public static double SHOVEL_LEFT_DEPLOY = 0.34;
+    public static double LEFT_STOP_CLOSED = 0.34;
+    public static double LEFT_STOP_OPEN = 0.0;
+    public static double RIGHT_STOP_CLOSED = 0.675;
+    public static double RIGHT_STOP_OPEN = 1.0;
+    // Shooting (G2 A, and the AUTO's volleys): the stoppers open first, and the feeder and intake
+    // only start pushing this long after, once the stoppers have swung clear. 0 = together.
+    public static double STOPPER_OPEN_SEC = 0.2;
+    // Assumed physical travel of full shovel movement for 5-degree raise steps.
+    public static double SHOVEL_DEPLOY_DEG = 170.0;
+    public static double SHOVEL_RAISE_STEP_DEG = 5.0;
+    // Deployed (TeleOp G1 LT and the AUTO) = this many degrees short of fully down, so the shovel
+    // rides just above the mats: fully down it drags on them (stuck on the carpet, 2026-11-21),
+    // and the goBILDA speed servos now on it have under half the torque servos' push. Raise it if
+    // it still drags; 0 = fully down. (Same travel per command as the torque servos: 300 deg.)
+    public static double SHOVEL_CLEARANCE_DEG = 3.0; // (1 still scraped; was 5 in the AUTO)
+    public static boolean INTAKE_REVERSED=true, FEEDER_REVERSED=false, SHOOTER_REVERSED=false; // feeder flipped 2026-11-28 (team changed its direction on the robot)
     public static double TURRET_AXIS_OFFSET_FWD_IN=0.0; // measure real robot-to-turret-axis offset
     public static double TURRET_AXIS_OFFSET_LEFT_IN=0.0; // measure real robot-to-turret-axis offset
     public static double SLOW_SCALE=0.4, TURN_SCALE=0.8;
+    // DRIVE: gentle heading hold. Gains use heading error in radians.
+    public static double DRIVE_HEADING_KP=0.16, DRIVE_HEADING_KD=0.012;
+    public static double DRIVE_HEADING_MAX_TURN=0.40;
+    // SHOOT/HOLD: active X/Y/heading position lock using Pinpoint position feedback.
+    // Translation errors are in inches, velocity in inches/sec; start conservatively.
+    public static double HOLD_TRANSLATION_KP=0.065, HOLD_TRANSLATION_KD=0.010;
+    public static double HOLD_MAX_TRANSLATION=0.42;
+    public static double HOLD_HEADING_KP=2.1, HOLD_HEADING_KD=0.065;
+    public static double HOLD_MAX_TURN=0.65;
+    public static double HOLD_POSITION_DEADBAND_IN=0.12;
+    public static double HOLD_HEADING_DEADBAND_DEG=0.7;
+    public static double TURN_SENSITIVITY_STEP=0.1, TURN_SENSITIVITY_MIN=0.2, TURN_SENSITIVITY_MAX=1.0;
     public static double FEEDER_MAX_POWER=1.0, INTAKE_MAX_POWER=1.0;
     public static double EJECT_POWER=0.7;
     public static double SHOOTER_TICKS_PER_REV=28.0; // keep original SHOOTER motor (not REV turret)
     public static double SHOOTER_MAX_RPM=3500.0, SHOOTER_IDLE_RPM=1200.0;
     public static double SHOOTER_RAMP_PER_SEC=3.0, SHOOTER_KICK_SEC=0.15;
-    public static double SHOOTER_P=0.02, SHOOTER_I=0.0, SHOOTER_D=0.0001, SHOOTER_F=0.00042214;
+    public static double SHOOTER_P=0.025, SHOOTER_I=0.0, SHOOTER_D=0.0001, SHOOTER_F=0.00042214;
     public static double TURRET_P=0.018, TURRET_I=0.0, TURRET_D=0.0008, TURRET_F=0.0;
     // Shooter RPM distance model: RPM(d) = RPM_REFERENCE * sqrt(d / DISTANCE_REFERENCE_IN).
     // One known calibration shot, NOT two near/far calibration points.
-    public static double DISTANCE_REFERENCE_IN = 72.0;
+    // Floor distance, turret axis to the opening. 59 = the old tuned "72" converted: the old
+    // reading ran along the tilted camera's axis to the tags. Re-check it with a real shot.
+    // 2026-11-20, Limelight working: 2300 RPM scores from a screen Distance of 50 in
+    // (this replaced an earlier 57 in -> 2400). Used when RPM_POINTS is empty or range is lost.
+    public static double DISTANCE_REFERENCE_IN = 50.0;
     public static double RPM_REFERENCE = 2300.0;
-    public static double RPM_TRIM_STEP=50.0;
+    public static double MANUAL_RPM_START=2400.0, MANUAL_RPM_STEP=50.0;
+    // ---- AUTO RPM from shots the team measured: distance (the "Distance" on the driver screen,
+    // inches), then the RPM that scores from there; pairs, nearest first. Between two points the
+    // RPM is read off the straight line joining them, and past either end that line carries on.
+    // Add a pair every time you find a good shot at a new distance. Empty = use the formula below.
+    // (75 -> 2350 and 83 -> 2450 were taken while the Limelight was not working: dropped.)
+    // 50 -> 2300 is the reference shot; 65 -> 2400 is the field-corner shot that scored (the
+    // team wrote "5400", read as 2400: the cap is 3500 and the screen was asking for 2418 there).
+    // 2026-11-28, aiming by odometry: the team's two shots, given as where the robot stood:
+    // (31.6, 9.9) -> 2250 and (10.2, 14.3) -> 2300. Red's audience opening is at (59.25, 54.63),
+    // so those are 52.6 in and 63.5 in. (They replace 50 -> 2300 and 65 -> 2400, which were
+    // distances read off the camera.)
+    public static double[] RPM_POINTS = {52.6, 2250, 63.5, 2300};
+    // Aim this far BEHIND the opening point, into the CELL (inches). Measured 2026-11-20: from the
+    // field corner (65 in, about 47 deg off square) shots only scored with the aim trimmed 5.5 deg
+    // toward the HIVE, which is this much depth. Nothing changes square-on; the turn grows with
+    // the diagonal, toward the HIVE from either side. Distance and RPM are not affected.
+    public static double AIM_DEEPER_IN = 9.4;
+    // Driver aim trim, degrees to the RIGHT seen from behind the shot (G2 right stick: tap
+    // left / right = 0.5 deg). For a shot that leaves a little off the camera's line.
+    public static double AIM_TRIM_RIGHT_DEG = 0.0, AIM_TRIM_STEP_DEG = 0.5;
+    // Added to the distance before it is looked up, for when the screen reads consistently more
+    // or less than your tape.
+    public static double DISTANCE_TRIM_IN = 0.0;
+    // ---- HIVE geometry, Competition Manual TU10 section 9.6 / 9.9 (Figures 9-10, 9-11, 9-15).
+    // The up CELL's opening is its outer end: 20 in wide, facing away from field center and
+    // tilted 30 deg up, lower lip 53.5 in above the tiles. The tag cluster is on the CELL's
+    // underside, 9.938 - 2.75 = 7.19 in back from that lip along the 30 deg face: 49.9 in up.
+    // The whole HIVE tilts as one piece, so the DOWN CELL's tags face down too (about 35 in up)
+    // and are often in view at the same time. Which CELL is up is read from the tag height.
+    public static double TAG_HEIGHT_UP_IN=49.9, TAG_HEIGHT_DOWN_IN=35.0;
+    // Where the ball should cross the opening: middle of its full-width lower part
+    // (7.61 in tall): 53.5 + 3.8*cos(30) = 56.8 in up, 1.9 in back from the lip.
+    public static double ENTRY_HEIGHT_IN=56.8;
+    // That point is 7.19*cos(30) - 1.9 = 4.3 in OUT from the tag cluster center, square to
+    // the tag row. Aiming at the tags instead misses sideways by 4.3*tan(angle) on a diagonal.
+    public static double ENTRY_OFFSET_IN=4.3;
+    // Limelight lens: height above the tiles and upward tilt (CAD: 0.325 m, 20 deg). These are
+    // starting values: the tracker measures the real tilt from the HIVE (the two CELLS are a
+    // known 15 in apart in height) and shows it as "Camera" on the driver screen. If that
+    // keeps reading something else, put the measured value here.
+    public static double CAMERA_HEIGHT_IN=12.9, CAMERA_PITCH_DEG=20.0; // lens measured 32.765 cm up
+    // Lens ahead (+) or behind (-) the turret's yaw axis, inches. MEASURE IT: a wrong value
+    // does not spoil the aim, but shifts every distance by the same amount.
+    public static double CAMERA_FWD_IN=3.70;
+    // ---- Shot arc for auto RPM (team: ball leaves 35 deg from vertical, 16 in up). At 0 the old
+    // square-root curve is used. Angle the ball leaves at (deg above level) and its height.
+    public static double SHOT_ANGLE_DEG=55.0;
+    public static double SHOT_EXIT_HEIGHT_IN=16.0;
+    // ---- Shooting on the move. A ball keeps the robot's speed, so it lands (robot speed x time
+    // in the air) further along the robot's travel than where the turret pointed. The turret
+    // leads for that: it aims at the opening moved back by that much, and "Distance" (so AUTO
+    // RPM, G2 X) is the distance to that spot. Time in the air comes from the arc above.
+    // Slower than 2 in/s the robot counts as standing still and nothing is led at all.
+    // 1 = as calculated, 0 = off. Trim it on the field: shots landing on the side the robot is
+    // driving TOWARD need more, on the side it came from less.
+    // With the fixed MANUAL RPM (G2 X) only sideways motion is corrected: driving toward or away
+    // from the HIVE needs a different RPM, which only AUTO RPM (the default) gives.
+    public static double SHOT_LEAD_SCALE=1.0;
     public static int AUTO_AIM_DIRECTION=-1, TURRET_ENCODER_SIGN=1;
-    public static double TAG_ORDER_SIGN=1.0;
+    // REV UltraPlanetary HD Hex with 5:1 + 3:1 cartridges, 2.75:1 goBILDA turret drive.
+    public static final double TURRET_TICKS_PER_DEGREE = (28.0 * (68.0 / 13.0) * (84.0 / 29.0) * 2.75) / 360.0;
+    // +1 if the turret angle counts counter-clockwise (like the robot's heading), -1 if clockwise,
+    // 0 = start from AUTO_AIM_DIRECTION (what an upright camera implies).
+    // The tracker checks this against the camera and corrects it (AUTO_SIGNS), and
+    // does the same for AUTO_AIM_DIRECTION; "Signs" on the driver screen says what it found.
+    public static int TURRET_ODOM_SIGN=1; // seen on the robot 2026-11-20: positive turret angle = counter-clockwise
+    // Odometry travel correction, forward and sideways: 1 = right, -1 = that pod counts backwards.
+    // The tracker measures this against the camera and corrects itself; "Odometry" on the driver
+    // screen says what it found. If it reports a pod backwards, fix the encoder direction in
+    // pedroPathing/Constants.java (Pedro's own driving needs it too), or set it here meanwhile.
+    public static double ODOMETRY_FIX_FWD=1.0, ODOMETRY_FIX_SIDE=1.0;
+    public static boolean AUTO_SIGNS=true;
+    // HIVE tipped: switch CELL once the tag heights have said so for this long.
+    public static boolean AUTO_CELL_SWITCH=true;
+    public static double CELL_SWITCH_SEC=0.5;
+    // Turret feedforward: power per deg/s the aim point moves (robot turning or driving past).
+    // ~1/864 from the turret's ~144 RPM no-load speed. 0 = off.
+    public static double TURRET_KV=0.001;
+    // Turret stopped short of the target (friction): add power at this rate until it moves.
+    public static double TURRET_STALL_BOOST_PER_SEC=0.5, TURRET_STALL_BOOST_MAX=0.30;
+    // AUTO with no target known yet: sweep at this speed to find the tags.
+    public static boolean AUTO_SCAN=true;
+    public static double SCAN_DEG_PER_SEC=90.0;
     // Match-specific tag cluster: red audience 34-37, red opposite 30-33;
     // blue audience 38-41, blue opposite 42-45.
-    private boolean blue=false, audience=true, slow=false, shooterOn=false, idleOn=true, headingHoldOn=true;
-    private boolean prevG2Stick=false, prevG2B=false, prevG2Back=false, prevG2Y=false, prevG2X=false;
-    private boolean prevG2RightStick=false, prevG2L=false, prevG2R=false, prevG1X=false, prevG1Y=false;
-    private boolean prevG1Lb=false, prevG1Rb=false, prevG1Up=false, prevG1Down=false, prevG1Left=false, prevG1Right=false;
-    private double rpmTrim=0, lastSec=0, lastShooterError=0, shooterIntegral=0, shooterPower=0;
-    private double kickUntil=-1, headingTarget=0, headingI=0, headingPrevErr=0;
+    // shooterOn: the flywheel runs from START until the OpMode is stopped (team, 2026-11-21).
+    private boolean blue=false, audience=true, slow=false, shooterOn=true, idleOn=true;
+    private boolean autoRpm=true, shovelDeployed=false;
+    private int prevAimNudge=0;
+    private double g2StickSince=Double.NaN;
+    private boolean prevG2Stick=false, prevG2Back=false, prevG2Y=false, prevG2X=false;
+    private boolean prevG2L=false, prevG2R=false, prevG1Y=false;
+    private double shootSince=Double.NaN; // when G2 A went down
+    private boolean prevG1Lb=false, prevG1Left=false, prevG1Right=false, prevG1ShovelTrigger=false, prevG1ZeroHeading=false;
+    private double lastSec=0, lastShooterError=0, shooterIntegral=0, shooterPower=0;
+    private double kickUntil=-1, headingTarget=0, headingPrevErr=0;
+    private boolean shootHold=false;
+    private double holdX=0, holdY=0, holdHeading=0;
+    private double previousPoseX=Double.NaN, previousPoseY=Double.NaN;
+    private double previousHeading=Double.NaN;
+    private double filteredVx=0, filteredVy=0, filteredOmega=0;
+    // Where odometry starts (field pose), whether that came from the AUTO, and the field heading
+    // that "stick forward" drives toward (away from our wall; G1 RT = the way the robot faces now).
+    private Pose startPose;
+    private boolean fromAuto=false;
+    private double driveForward=0;
     private double shooterTarget=0, shooterMeasured=0;
-    private int tuningGroup=0, tuningIndex=0;
-    private double tuningScale=1.0;
+    private double manualRpm=MANUAL_RPM_START, turnSensitivity=TURN_SCALE, shovelAngleDeg=0.0;
     private Follower follower;
     private DcMotorEx shooter;
     private DcMotor feeder, intake;
+    private Servo shovelRight, shovelLeft, rightStop, leftStop;
     private StartupTurretController turretControl;
 
     @Override public void init() {
+        // One read per hub per loop for the encoders, not one per call: a shorter loop, so the
+        // turret is less behind the robot when it is moving. (AUTO: nothing to clear by hand.)
+        for(LynxModule hub:hardwareMap.getAll(LynxModule.class))hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         follower=Constants.createFollower(hardwareMap);
         follower.setStartingPose(new Pose(0,0,0));
         shooter=hardwareMap.get(DcMotorEx.class,SHOOTER_NAME);
         feeder=hardwareMap.get(DcMotor.class,FEEDER_NAME);
         intake=hardwareMap.get(DcMotor.class,INTAKE_NAME);
+        shovelRight=hardwareMap.get(Servo.class,SHOVEL_RIGHT_NAME);
+        shovelLeft=hardwareMap.get(Servo.class,SHOVEL_LEFT_NAME);
+        rightStop=hardwareMap.get(Servo.class,STOP_RIGHT_NAME);
+        leftStop=hardwareMap.get(Servo.class,STOP_LEFT_NAME);
+        // Never reverse these in software: calibration values already encode the
+        // mirrored physical directions of the two shovel and stopper servos.
+        shovelRight.setDirection(Servo.Direction.FORWARD);
+        shovelLeft.setDirection(Servo.Direction.FORWARD);
+        rightStop.setDirection(Servo.Direction.FORWARD);
+        leftStop.setDirection(Servo.Direction.FORWARD);
+        // Zero-power braking provides additional passive resistance during SHOOT/HOLD.
+        // Active position holding is implemented in the drivetrain loop below.
+        for (String name : new String[]{"frontLeft", "frontRight", "backLeft", "backRight"}) {
+            hardwareMap.get(DcMotorEx.class, name).setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
+        // Both shovel servos are driven as a single mechanical mechanism.
+        // (the shovel is not moved at INIT: it is raised at START)
+        setStopperOpen(false);
+        manualRpm=Range.clip(MANUAL_RPM_START,0,SHOOTER_MAX_RPM);
+        autoRpm=true; // distance-based RPM from START (team, 2026-11-28: RPM_POINTS are theirs now); G2 X switches to the fixed manual RPM and back
         shooter.setDirection(SHOOTER_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -83,88 +268,260 @@ public class MainTeleOp extends OpMode {
         shooter.setPower(0); feeder.setPower(0); intake.setPower(0);
         turretControl=new StartupTurretController(hardwareMap);
         turretControl.setDirectionSign(TURRET_ENCODER_SIGN);
-        StartupTurretController.TAG_ORDER_SIGN=TAG_ORDER_SIGN;
+        fromAuto=PoseStorage.isFresh(AUTO_POSE_MAX_AGE_SEC);
+        if(fromAuto){blue=PoseStorage.alliance==Alliance.BLUE;audience=!blue;}
+        chooseStartPose();
         turretControl.selectCluster(blue,audience);
         telemetry.addLine("INIT: startup position = 0 deg. Keep turret in SAFE cable orientation.");
         telemetry.addLine("REV UP: 5:1 * 3:1 -> ~396 gearbox RPM. goBILDA turret ~144 RPM.");
-        telemetry.addLine("G1 X = BLUE, B = RED; G1 dpad up/down = audience/opposite during INIT");
-        telemetry.addLine("No mechanisms move before START"); telemetry.update();
+        telemetry.addLine("INIT: G1 X = BLUE, B = RED; dpad up/down = audience/opposite");
+        telemetry.addLine("G1 LT toggles shovel; RT = stick forward is the way the robot faces now; LB raises by 5 deg; dpad L/R turning sensitivity");
+        telemetry.addLine("G2 A holds open stoppers, then runs intake+feeder at full power");
+        telemetry.addLine("FLYWHEEL SPINS UP AT START and stays on until STOP (no off button)");
+        telemetry.addLine("TURRET AUTO-AIM STARTS AT START (by odometry). G2 left stick: tap = auto, hold 0.5 s = manual");
+        telemetry.addLine("INIT commands calibrated raised/closed servo positions"); telemetry.update();
     }
     @Override public void init_loop() {
-        if(gamepad1.x)blue=true;
-        if(gamepad1.b)blue=false;
+        if(gamepad1.x){blue=true;audience=false;}
+        if(gamepad1.b){blue=false;audience=true;}
         if(gamepad1.dpad_up)audience=true;
         if(gamepad1.dpad_down)audience=false;
+        if(gamepad1.left_bumper)fromAuto=false; // the robot was carried back to the start pose
+        chooseStartPose();
         turretControl.selectCluster(blue,audience);
         follower.updatePose();
         telemetry.addData("Alliance",blue?"BLUE":"RED");
         telemetry.addData("CELL",audience?"AUDIENCE":"OPPOSITE");
-        telemetry.addData("Turret zero encoder", "at INIT"); telemetry.update();
+        telemetry.addData("START POSE",String.format("x %.1f  y %.1f  heading %.0f deg - %s",startPose.getX(),startPose.getY(),
+                Math.toDegrees(startPose.getHeading()),fromAuto?"where the AUTO ended (robot moved by hand since? G1 LB)"
+                        :"the AUTO's start pose: THE ROBOT MUST BE THERE, turret straight ahead"));
+        telemetry.addData("Turret zero",fromAuto?"the AUTO's":"here, at INIT"); telemetry.update();
     }
-    @Override public void start(){ follower.startTeleopDrive(); lastSec=getRuntime(); headingTarget=follower.getPose().getHeading(); }
+    /** Odometry's starting field pose: where the AUTO left the robot, else the AUTO's start pose. */
+    private void chooseStartPose(){
+        Pose red=new Pose(YessingAuto.START_X,YessingAuto.START_Y,Math.toRadians(YessingAuto.START_HEADING_DEG));
+        startPose=fromAuto?PoseStorage.pose:blue?Field.rotate180(red):red;
+    }
+    @Override public void start(){
+        follower.setPose(startPose); // "the robot is here now" (the Pinpoint was reset at INIT)
+        if(fromAuto&&PoseStorage.turretHomeTicks!=null)turretControl.setZeroTicks(PoseStorage.turretHomeTicks);
+        PoseStorage.clear(); // used once: a later INIT starts from the start pose again
+        driveForward=blue?Math.PI:0;
+        follower.startTeleopDrive();
+        turretControl.autoOn(); // auto-aim from START (team, 2026-11-21): nobody has to remember to switch it on
+        setShovelAngle(0.0); // raised at START (no effect if it already is); not at INIT
+        lastSec=getRuntime();
+        Pose p=startPose;
+        headingTarget=p.getHeading();
+        previousPoseX=p.getX(); previousPoseY=p.getY(); previousHeading=p.getHeading();
+        shootHold=false;
+    }
     @Override public void loop() {
         double now=getRuntime(), dt=Range.clip(now-lastSec,0.005,0.1); lastSec=now;
         // Update follower once per loop: current Pedro/Pinpoint pose is used by turret tracking.
         follower.update();
         Pose pose=follower.getPose();
-        tuneControls();
+        if(edge(gamepad1.dpad_left,prevG1Left))
+            turnSensitivity=Range.clip(turnSensitivity-TURN_SENSITIVITY_STEP,TURN_SENSITIVITY_MIN,TURN_SENSITIVITY_MAX);
+        prevG1Left=gamepad1.dpad_left;
+        if(edge(gamepad1.dpad_right,prevG1Right))
+            turnSensitivity=Range.clip(turnSensitivity+TURN_SENSITIVITY_STEP,TURN_SENSITIVITY_MIN,TURN_SENSITIVITY_MAX);
+        prevG1Right=gamepad1.dpad_right;
+        // G1 right trigger: stick forward becomes the way the robot faces now. Only the sticks'
+        // frame: the pose itself is the field pose the turret aims by, and is never re-zeroed.
+        boolean zeroHeading=gamepad1.right_trigger>0.5;
+        if(edge(zeroHeading,prevG1ZeroHeading))driveForward=pose.getHeading();
+        prevG1ZeroHeading=zeroHeading;
+        // G1 left trigger toggles the shovel.
+        boolean shovelTrigger=gamepad1.left_trigger>0.5;
+        if(edge(shovelTrigger,prevG1ShovelTrigger)){
+            shovelDeployed=!shovelDeployed;
+            setShovelAngle(shovelDeployed ? SHOVEL_DEPLOY_DEG - SHOVEL_CLEARANCE_DEG : 0.0);
+        }
+        prevG1ShovelTrigger=shovelTrigger;
+        // Raising a deployed shovel means moving both servos 5 degrees toward home.
+        if(edge(gamepad1.left_bumper,prevG1Lb) && shovelDeployed)
+            setShovelAngle(Math.max(0.0,shovelAngleDeg-SHOVEL_RAISE_STEP_DEG));
+        prevG1Lb=gamepad1.left_bumper;
         if(edge(gamepad1.y,prevG1Y))slow=!slow; prevG1Y=gamepad1.y;
-        if(edge(gamepad1.x,prevG1X))headingHoldOn=!headingHoldOn; prevG1X=gamepad1.x;
-        double scale=slow?SLOW_SCALE:1.0;
-        double turn=-gamepad1.right_stick_x*TURN_SCALE*scale;
-        if(headingHoldOn && Math.abs(turn)<0.04){
-            double err=Math.atan2(Math.sin(headingTarget-pose.getHeading()),Math.cos(headingTarget-pose.getHeading()));
-            headingI=Range.clip(headingI+err*dt,-1,1);
-            turn=Range.clip(1.0*err+0.0*headingI+0.015*(err-headingPrevErr)/dt,-0.5,0.5);
-            headingPrevErr=err;
-        }else{headingTarget=pose.getHeading(); headingI=0; headingPrevErr=0;}
-        follower.setTeleOpDrive(-gamepad1.left_stick_y*scale,-gamepad1.left_stick_x*scale,turn,false);
-        if(edge(gamepad2.left_stick_button,prevG2Stick))turretControl.toggleAuto();prevG2Stick=gamepad2.left_stick_button;
-        if(edge(gamepad2.right_stick_button,prevG2RightStick)){
+
+        // Estimate field-relative velocities from consecutive Pinpoint/Pedro poses.
+        // Filter noisy one-frame derivatives and ignore unreasonable pose jumps.
+        double dxSample=pose.getX()-previousPoseX;
+        double dySample=pose.getY()-previousPoseY;
+        double dHeading=wrapRadians(pose.getHeading()-previousHeading);
+        if(Double.isFinite(dxSample) && Double.isFinite(dySample)
+                && Math.hypot(dxSample,dySample)<8.0 && Math.abs(dHeading)<1.0){
+            double alpha=0.25;
+            filteredVx += alpha*(dxSample/dt-filteredVx);
+            filteredVy += alpha*(dySample/dt-filteredVy);
+            filteredOmega += alpha*(dHeading/dt-filteredOmega);
+        }else{
+            filteredVx=0;filteredVy=0;filteredOmega=0;
+        }
+        previousPoseX=pose.getX();previousPoseY=pose.getY();previousHeading=pose.getHeading();
+
+        // G1 A: DRIVE while released, active SHOOT/HOLD while held.
+        // Capture the actual robot position on the rising edge to avoid any sudden jump.
+        boolean requestedHold=gamepad1.a;
+        if(requestedHold && !shootHold){
+            holdX=pose.getX();holdY=pose.getY();holdHeading=pose.getHeading();
+            headingTarget=holdHeading;
+            headingPrevErr=0.0;
+        }else if(!requestedHold && shootHold){
+            headingTarget=pose.getHeading();
+            headingPrevErr=0.0;
+        }
+        shootHold=requestedHold;
+
+        double fwd,strafe,turn;
+        if(shootHold){
+            // Position error in the field coordinate frame.
+            double ex=holdX-pose.getX(),ey=holdY-pose.getY();
+            if(Math.abs(ex)<HOLD_POSITION_DEADBAND_IN)ex=0;
+            if(Math.abs(ey)<HOLD_POSITION_DEADBAND_IN)ey=0;
+            double fieldCmdX=HOLD_TRANSLATION_KP*ex-HOLD_TRANSLATION_KD*filteredVx;
+            double fieldCmdY=HOLD_TRANSLATION_KP*ey-HOLD_TRANSLATION_KD*filteredVy;
+            // Rotate field-relative correction into robot-relative forward / left.
+            double cos=Math.cos(pose.getHeading()),sin=Math.sin(pose.getHeading());
+            fwd=Range.clip(cos*fieldCmdX+sin*fieldCmdY,-HOLD_MAX_TRANSLATION,HOLD_MAX_TRANSLATION);
+            strafe=Range.clip(-sin*fieldCmdX+cos*fieldCmdY,-HOLD_MAX_TRANSLATION,HOLD_MAX_TRANSLATION);
+            double eHeading=wrapRadians(holdHeading-pose.getHeading());
+            if(Math.abs(Math.toDegrees(eHeading))<HOLD_HEADING_DEADBAND_DEG)eHeading=0;
+            turn=Range.clip(HOLD_HEADING_KP*eHeading-HOLD_HEADING_KD*filteredOmega,
+                    -HOLD_MAX_TURN,HOLD_MAX_TURN);
+        }else{
+            double scale=slow?SLOW_SCALE:1.0;
+            fwd=-gamepad1.left_stick_y*scale;
+            strafe=-gamepad1.left_stick_x*scale;
+            double driverTurn=-gamepad1.right_stick_x*turnSensitivity*scale;
+            if(Math.abs(gamepad1.right_stick_x)<0.04){
+                double headingError=wrapRadians(headingTarget-pose.getHeading());
+                double derivative=wrapRadians(headingError-headingPrevErr)/dt;
+                turn=Range.clip(DRIVE_HEADING_KP*headingError+DRIVE_HEADING_KD*derivative,
+                        -DRIVE_HEADING_MAX_TURN,DRIVE_HEADING_MAX_TURN);
+                headingPrevErr=headingError;
+            }else{
+                turn=driverTurn;
+                headingTarget=pose.getHeading();headingPrevErr=0.0;
+            }
+        }
+        // The sticks are field-centric, forward = driveForward. HOLD's correction is already
+        // robot-relative (it used to be sent as field-centric too, which only held near heading 0).
+        if(shootHold)follower.setTeleOpDrive(fwd,strafe,turn,true);
+        else follower.setTeleOpDrive(fwd,strafe,turn,false,driveForward);
+        // G2 left stick button: a tap can only switch auto-aim ON (and retries after a turret
+        // fault); leaving it for MANUAL takes a 0.5 s hold, so a stray click cannot drop the aim.
+        boolean g2Stick=gamepad2.left_stick_button;
+        if(edge(g2Stick,prevG2Stick)){turretControl.autoOn();g2StickSince=now;}
+        else if(g2Stick&&now-g2StickSince>0.5){turretControl.setAuto(false);g2StickSince=Double.NaN;}
+        prevG2Stick=g2Stick;
+        if(edge(gamepad2.y,prevG2Y)){
             audience=!audience;turretControl.selectCluster(blue,audience);
-        }prevG2RightStick=gamepad2.right_stick_button;
-        if(edge(gamepad2.x,prevG2X)){AUTO_AIM_DIRECTION*=-1;turretControl.resetController();}prevG2X=gamepad2.x;
-        if(edge(gamepad2.b,prevG2B))shooterOn=!shooterOn;prevG2B=gamepad2.b;
+        }prevG2Y=gamepad2.y;
+        if(edge(gamepad2.x,prevG2X))autoRpm=!autoRpm;
+        prevG2X=gamepad2.x;
+        // (G2 B used to switch the flywheel off / on. It sits next to A, which is held to shoot,
+        // and a stray press dropped the wheel to idle between shots. No button turns it off now.)
         if(edge(gamepad2.back,prevG2Back))idleOn=!idleOn;prevG2Back=gamepad2.back;
-        if(edge(gamepad2.dpad_left,prevG2L))rpmTrim-=RPM_TRIM_STEP;prevG2L=gamepad2.dpad_left;
-        if(edge(gamepad2.dpad_right,prevG2R))rpmTrim+=RPM_TRIM_STEP;prevG2R=gamepad2.dpad_right;
-        StartupTurretController.KP=TURRET_P;StartupTurretController.KI=TURRET_I;
-        StartupTurretController.KD=TURRET_D;StartupTurretController.KF=TURRET_F;
-        StartupTurretController.TAG_ORDER_SIGN=TAG_ORDER_SIGN;
+        // D-pad left/right adjusts MANUAL RPM ONLY, even while auto mode is selected.
+        int nudge=gamepad2.right_stick_x>0.7?1:gamepad2.right_stick_x<-0.7?-1:0;
+        if(nudge!=0&&prevAimNudge==0)AIM_TRIM_RIGHT_DEG=Range.clip(AIM_TRIM_RIGHT_DEG+nudge*AIM_TRIM_STEP_DEG,-10,10);
+        prevAimNudge=nudge;
+        if(edge(gamepad2.dpad_left,prevG2L))manualRpm=Range.clip(manualRpm-MANUAL_RPM_STEP,0,SHOOTER_MAX_RPM);
+        prevG2L=gamepad2.dpad_left;
+        if(edge(gamepad2.dpad_right,prevG2R))manualRpm=Range.clip(manualRpm+MANUAL_RPM_STEP,0,SHOOTER_MAX_RPM);
+        prevG2R=gamepad2.dpad_right;
         turretControl.setDirectionSign(TURRET_ENCODER_SIGN);
         turretControl.update(gamepad2.left_stick_x,pose,now);
+        // The Limelight's occasional word on where the robot is (see RELOCALIZE_SEC).
+        double[] fix=turretControl.poseCorrection(now);
+        if(fix!=null){
+            follower.setPose(new Pose(pose.getX()+fix[0],pose.getY()+fix[1],pose.getHeading()));
+            // not a movement: no speed spike, and SHOOT/HOLD keeps the robot where it stands
+            previousPoseX+=fix[0];previousPoseY+=fix[1];holdX+=fix[0];holdY+=fix[1];
+        }
+        audience=turretControl.isAudienceSide(); // may have switched itself after a TIP
         // Dedicated flywheel PIDF. Shooter motor gearing remains UNCHANGED.
-        double dist=turretControl.getDistanceIn();
-        // The one mathematical RPM model. If range is unavailable, hold the calibrated
-        // reference RPM (manual shooting fallback), not an invented distance estimate.
-        double rpm=Double.isFinite(dist) && dist>0 ? calculateAutoRpm(dist)+rpmTrim : RPM_REFERENCE+rpmTrim;
+        double dist=turretControl.getDistanceIn()+DISTANCE_TRIM_IN;
+        // AUTO uses square-root distance model. MANUAL uses the D-pad-controlled setpoint.
+        // When range is lost in AUTO, use the reference RPM as a predictable fallback.
+        double rpm=autoRpm
+                ? (Double.isFinite(dist) && dist>0 ? calculateAutoRpm(dist) : RPM_REFERENCE)
+                : manualRpm;
+        if(!Double.isFinite(rpm))rpm=RPM_REFERENCE;
         shooterTarget=shooterOn?Range.clip(rpm,0,SHOOTER_MAX_RPM):0;
         updateShooter(now,dt);
         double feederP=gamepad2.right_trigger>0.05?gamepad2.right_trigger*FEEDER_MAX_POWER:0;
         double intakeP=gamepad2.left_trigger>0.05?INTAKE_MAX_POWER:0;
-        if(gamepad2.dpad_down){feederP=-EJECT_POWER;intakeP=-EJECT_POWER;}
-        feeder.setPower(Range.clip(feederP,-1,1));intake.setPower(Range.clip(intakeP,-1,1));
+        // Bumpers independently reverse only their named mechanism.
+        if(gamepad2.right_bumper)feederP=-EJECT_POWER;
+        if(gamepad2.left_bumper)intakeP=-EJECT_POWER;
+        // A has priority over bumpers and triggers only while held.
+        if(gamepad2.a){
+            if(Double.isNaN(shootSince))shootSince=now;
+            setStopperOpen(true);
+            // stoppers first: nothing pushes the balls until they have had time to swing clear
+            double feed=now-shootSince>=STOPPER_OPEN_SEC?1.0:0.0;
+            feederP=feed;
+            intakeP=feed;
+        }else{
+            shootSince=Double.NaN;
+            setStopperOpen(false);
+        }
+        feeder.setPower(Range.clip(feederP,-1,1));
+        intake.setPower(Range.clip(intakeP,-1,1));
         telemetry.addData("Turret",String.format("%s angle %.1f / limit +/-190; %s",turretControl.isAuto()?"AUTO":"MANUAL",turretControl.angleDeg(),turretControl.status()));
-        telemetry.addData("REV turret ticks/deg",String.format("%.5f",StartupTurretController.TICKS_PER_DEGREE));
+        telemetry.addData("Alliance / CELL",String.format("%s / %s%s",blue?"BLUE":"RED",audience?"AUDIENCE":"OPPOSITE",
+                !USE_LIMELIGHT?" (G2 Y after a TIP)":AUTO_CELL_SWITCH?" auto-switch":""));
+        telemetry.addData("AIM",turretControl.isAimed(now)?"READY - on the opening":"not ready");
+        telemetry.addData("Field pose",String.format("x %.1f  y %.1f  heading %.0f deg (the aim is only as right as this)",
+                pose.getX(),pose.getY(),Math.toDegrees(pose.getHeading())));
+        telemetry.addData("Limelight re-locating",turretControl.getRelocalizeNote(now));
+        if(USE_LIMELIGHT){
+        telemetry.addData("Tag height",String.format("%.0f in (up CELL = %.0f, down = %.0f)%s",turretControl.getTagHeightIn(),
+                TAG_HEIGHT_UP_IN,TAG_HEIGHT_DOWN_IN,turretControl.isOfficialGeometry()?"":" - HIVE not confirmed yet"));
+        telemetry.addData("Camera",turretControl.getCameraNote());
+        telemetry.addData("Signs",turretControl.getSignNote());
+        telemetry.addData("Odometry",turretControl.getOdometryNote());
         telemetry.addData("AprilTags",String.format("raw %d, selected %d, ID %d, fresh %s",turretControl.getRawTagCount(),turretControl.getTagCount(),turretControl.getAcceptedTagId(),turretControl.isFrameFresh()));
         telemetry.addData("Center/error",String.format("%.1f in / %.2f deg",turretControl.getCenterXIn(),turretControl.getVisionErrorDeg()));
+        }
         telemetry.addData("Turret PIDF",String.format("P %.5f I %.5f D %.5f F %.5f",TURRET_P,TURRET_I,TURRET_D,TURRET_F));
         telemetry.addData("Shooter PIDF",String.format("P %.6f I %.6f D %.6f F %.6f",SHOOTER_P,SHOOTER_I,SHOOTER_D,SHOOTER_F));
         telemetry.addData("Shooter RPM target/actual",String.format("%.0f / %.0f",shooterTarget,shooterMeasured));
+        telemetry.addData("RPM mode",String.format("%s | manual %.0f",autoRpm?"AUTO":"MANUAL",manualRpm));
+        telemetry.addData("Aim trim",String.format("%.1f deg right (G2 right stick left/right)",AIM_TRIM_RIGHT_DEG));
         telemetry.addData("Distance/RPM",String.format("%.1f in / %.0f rpm",dist,rpm));
-        telemetry.addData("RPM model",String.format("RPM=%.0f*sqrt(d/%.0f); %s",RPM_REFERENCE,DISTANCE_REFERENCE_IN,
-                Double.isFinite(dist)&&dist>0?"LL range":"reference fallback"));
-        telemetry.addData("Tuning",tuningDescription());
-        telemetry.addLine("G1 RB groups; LB step; Dpad up/down select, left/right adjust");
+        telemetry.addData("Shot lead",String.format("%.1f in for the robot's motion (SHOT_LEAD_SCALE %.2f)",turretControl.getLeadIn(),SHOT_LEAD_SCALE));
+        telemetry.addData("Shovel",String.format("%s %.0f deg",shovelDeployed?"DEPLOYED":"RETRACTED",shovelAngleDeg));
+        telemetry.addData("Stoppers",gamepad2.a?"OPEN":"CLOSED");
+        telemetry.addData("Drive mode",shootHold?"SHOOT/HOLD (G1 A held)":"DRIVE (heading hold always on)");
+        telemetry.addData("Position hold",String.format("X %.2f Y %.2f heading %.1f deg",holdX,holdY,Math.toDegrees(holdHeading)));
+        telemetry.addData("Turn sensitivity",String.format("%.2f",turnSensitivity));
+        telemetry.addData("RPM model",String.format("%s; %s",
+                RPM_POINTS!=null&&RPM_POINTS.length>=4?(RPM_POINTS.length/2)+" measured shots (RPM_POINTS)"
+                        :SHOT_ANGLE_DEG>0?String.format("arc %.0f deg from %.0f rpm at %.0f in",SHOT_ANGLE_DEG,RPM_REFERENCE,DISTANCE_REFERENCE_IN)
+                        :"sqrt curve",
+                Double.isFinite(dist)&&dist>0?"range OK":"NO RANGE - using "+String.format("%.0f",RPM_REFERENCE)));
+        double shotAngle=turretControl.getShotAngleDeg();
+        telemetry.addData("Shot angle",!Double.isFinite(shotAngle)?"unknown (need 2+ tags once)"
+                :shotAngle>90?String.format("%.0f deg - BEHIND the opening",shotAngle)
+                :String.format("%.0f deg off straight-on%s",shotAngle,shotAngle>60?" - TOO FAR TO THE SIDE":""));
+        telemetry.addLine("G1 A hold SHOOT/HOLD; release DRIVE; heading hold ALWAYS ON");
+        telemetry.addLine("G1 Dpad L/R turn sensitivity; LT shovel toggle; RT stick forward = robot's facing; LB shovel +5deg raise");
+        telemetry.addLine("G2 X auto/manual RPM, Y cell, A hold open stoppers + full feed");
+        telemetry.addLine("G2 left stick button: tap = auto-aim on / retry, hold 0.5 s = manual");
         telemetry.addLine("No two-minute auto-shutoff; Driver Station STOP ends TeleOp");
         telemetry.update();
     }
     private void updateShooter(double now,double dt){
-        shooterMeasured=shooter.getVelocity()*60.0/SHOOTER_TICKS_PER_REV;
+        double ticksPerSec=shooter.getVelocity(); // read once: a second read is a second trip to the hub
+        shooterMeasured=ticksPerSec*60.0/SHOOTER_TICKS_PER_REV;
         if(shooterOn&&shooterTarget>0){
             if(kickUntil<0){kickUntil=now+SHOOTER_KICK_SEC;shooterIntegral=0;lastShooterError=0;}
             double ticksTarget=shooterTarget*SHOOTER_TICKS_PER_REV/60.0;
-            double err=ticksTarget-shooter.getVelocity();
+            double err=ticksTarget-ticksPerSec;
             if(now<kickUntil)shooterPower=1.0;
             else {
                 double p=SHOOTER_F*ticksTarget+SHOOTER_P*err+SHOOTER_D*(err-lastShooterError)/dt;
@@ -172,8 +529,11 @@ public class MainTeleOp extends OpMode {
                 shooterPower=Range.clip(p+SHOOTER_I*shooterIntegral,0,1);
             }
             lastShooterError=err;
-            // Invalid/negative encoder speed means we must not run a blind full-power loop.
-            if(now>=kickUntil && shooterPower>0.6 && shooterMeasured<150){ shooterPower=0; }
+            // No speed reading (dead encoder, or a ball stalled the wheel): no blind full-power
+            // loop, but not off either. Off never came back until G2 B was pressed twice, which
+            // looked like the shooter switching itself off after a shot. Feedforward alone runs
+            // the wheel near the target until the reading returns.
+            if(now>=kickUntil && shooterPower>0.6 && shooterMeasured<150){ shooterPower=Range.clip(SHOOTER_F*ticksTarget,0,1); }
         }else{
             kickUntil=-1; shooterIntegral=0;lastShooterError=0;
             double idle=idleOn?Range.clip(SHOOTER_F*SHOOTER_IDLE_RPM*SHOOTER_TICKS_PER_REV/60.0,0,1):0;
@@ -183,867 +543,311 @@ public class MainTeleOp extends OpMode {
         shooter.setPower(shooterPower);
     }
     public static double calculateAutoRpm(double distanceIn){
+        double[] pts=RPM_POINTS;
+        if(Double.isFinite(distanceIn) && pts!=null && pts.length>=4 && pts.length%2==0){
+            // the two measured shots either side of this distance (or the two nearest an end)
+            int i=0;
+            while(i+4<pts.length && distanceIn>pts[i+2])i+=2;
+            double d0=pts[i],r0=pts[i+1],d1=pts[i+2],r1=pts[i+3];
+            if(Double.isFinite(d0+r0+d1+r1) && d1>d0){
+                return Range.clip(r0+(r1-r0)*(distanceIn-d0)/(d1-d0),0,SHOOTER_MAX_RPM);
+            }
+        }
         if(!Double.isFinite(distanceIn) || distanceIn<=0 ||
                 !Double.isFinite(DISTANCE_REFERENCE_IN) || DISTANCE_REFERENCE_IN<=0 ||
                 !Double.isFinite(RPM_REFERENCE) || RPM_REFERENCE<0){
             return Double.NaN;
         }
+        if(SHOT_ANGLE_DEG>0){
+            // Ball speed needed to pass through the opening, scaled from the one tuned shot.
+            double rise=ENTRY_HEIGHT_IN-SHOT_EXIT_HEIGHT_IN;
+            double need=shotSpeed(distanceIn,SHOT_ANGLE_DEG,rise);
+            double ref=shotSpeed(DISTANCE_REFERENCE_IN,SHOT_ANGLE_DEG,rise);
+            if(!Double.isFinite(need)||!Double.isFinite(ref)||ref<=0)return Double.NaN; // too close for this arc
+            return Range.clip(RPM_REFERENCE*need/ref,0,SHOOTER_MAX_RPM);
+        }
         // Fixed-launch-angle first approximation; tune using measured shots.
         return Range.clip(RPM_REFERENCE*Math.sqrt(distanceIn/DISTANCE_REFERENCE_IN),0,SHOOTER_MAX_RPM);
     }
-    private static boolean edge(boolean current,boolean previous){return current&&!previous;}
-    private void tuneControls(){
-        if(edge(gamepad1.right_bumper,prevG1Rb)){tuningGroup=(tuningGroup+1)%3;tuningIndex=0;}prevG1Rb=gamepad1.right_bumper;
-        if(edge(gamepad1.left_bumper,prevG1Lb)){tuningScale=tuningScale>=10?0.1:tuningScale*10;}prevG1Lb=gamepad1.left_bumper;
-        int count=tuningGroup==2?2:4;
-        if(edge(gamepad1.dpad_up,prevG1Up))tuningIndex=(tuningIndex+count-1)%count;prevG1Up=gamepad1.dpad_up;
-        if(edge(gamepad1.dpad_down,prevG1Down))tuningIndex=(tuningIndex+1)%count;prevG1Down=gamepad1.dpad_down;
-        int dir=edge(gamepad1.dpad_right,prevG1Right)?1:edge(gamepad1.dpad_left,prevG1Left)?-1:0;
-        prevG1Right=gamepad1.dpad_right;prevG1Left=gamepad1.dpad_left;
-        if(dir==0)return;
-        double[] tp={TURRET_P,TURRET_I,TURRET_D,TURRET_F};
-        double[] sp={SHOOTER_P,SHOOTER_I,SHOOTER_D,SHOOTER_F};
-        double[] curve={DISTANCE_REFERENCE_IN,RPM_REFERENCE};
-        double[] arr=tuningGroup==0?tp:tuningGroup==1?sp:curve;
-        double step=tuningGroup==0?new double[]{.001,.0001,.0001,.005}[tuningIndex]:tuningGroup==1?new double[]{.00001,.000001,.000001,.00001}[tuningIndex]:new double[]{1,25}[tuningIndex];
-        arr[tuningIndex]=Math.max(0,arr[tuningIndex]+dir*step*tuningScale);
-        if(tuningGroup==0){TURRET_P=arr[0];TURRET_I=arr[1];TURRET_D=arr[2];TURRET_F=arr[3];turretControl.resetController();}
-        else if(tuningGroup==1){SHOOTER_P=arr[0];SHOOTER_I=arr[1];SHOOTER_D=arr[2];SHOOTER_F=arr[3];}
-        else{DISTANCE_REFERENCE_IN=Math.max(1,arr[0]);RPM_REFERENCE=Range.clip(arr[1],0,SHOOTER_MAX_RPM);}
+    /**
+     * Speed (in/s) a ball must leave at, angleDeg above level, to be riseIn higher after
+     * distanceIn along the floor. NaN when that arc cannot get there (too close / too flat).
+     */
+    public static double shotSpeed(double distanceIn,double angleDeg,double riseIn){
+        double a=Math.toRadians(angleDeg),c=Math.cos(a);
+        double drop=distanceIn*Math.tan(a)-riseIn; // how far gravity must pull it down by then
+        if(!(drop>0)||!(c>0))return Double.NaN;
+        return Math.sqrt(386.09*distanceIn*distanceIn/(2*c*c*drop));
     }
-    private String tuningDescription(){
-        String g=tuningGroup==0?"TURRET":tuningGroup==1?"SHOOTER":"RPM MODEL";
-        String n=tuningGroup==2?new String[]{"reference distance","reference RPM"}[tuningIndex]:new String[]{"P","I","D","F"}[tuningIndex];
-        return g+" ["+n+"] step x"+tuningScale;
+    private static double wrapRadians(double radians){
+        return Math.atan2(Math.sin(radians),Math.cos(radians));
+    }
+    private static boolean edge(boolean current,boolean previous){return current&&!previous;}
+    // The entire shovel is one mechanism driven by two calibrated servos.
+    // A 5-degree raise is an interpolation within its calibrated 170-degree path.
+    private void setShovelAngle(double angleDeg) {
+        shovelAngleDeg = Range.clip(angleDeg, 0.0, SHOVEL_DEPLOY_DEG);
+        double fraction = shovelAngleDeg / Math.max(1.0, SHOVEL_DEPLOY_DEG);
+        double right = SHOVEL_RIGHT_ZERO
+                + fraction * (SHOVEL_RIGHT_DEPLOY - SHOVEL_RIGHT_ZERO);
+        double left = SHOVEL_LEFT_ZERO
+                + fraction * (SHOVEL_LEFT_DEPLOY - SHOVEL_LEFT_ZERO);
+        shovelRight.setPosition(Range.clip(right, 0.0, 1.0));
+        shovelLeft.setPosition(Range.clip(left, 0.0, 1.0));
+    }
+    private void setStopperOpen(boolean open) {
+        leftStop.setPosition(Range.clip(open ? LEFT_STOP_OPEN : LEFT_STOP_CLOSED, 0.0, 1.0));
+        rightStop.setPosition(Range.clip(open ? RIGHT_STOP_OPEN : RIGHT_STOP_CLOSED, 0.0, 1.0));
     }
     @Override public void stop(){
         if(turretControl!=null)turretControl.stop();
         if(shooter!=null)shooter.setPower(0);
         if(feeder!=null)feeder.setPower(0);
         if(intake!=null)intake.setPower(0);
+        if(rightStop!=null && leftStop!=null)setStopperOpen(false);
         if(follower!=null){follower.setTeleOpDrive(0,0,0,false);}
     }
 
+    /** The turret motor and (with USE_LIMELIGHT) the Limelight. All the aiming logic is in {@link TurretTracker}. */
     private static final class StartupTurretController {
 
         // REV UltraPlanetary HD Hex 6000 RPM with 5:1 + 3:1 cartridges
         // ~396 RPM gearbox output; 2.75:1 goBILDA turret drive (~144 turret RPM no load).
-        public static final double TICKS_PER_DEGREE =
-                (28.0 * (68.0 / 13.0) * (84.0 / 29.0) * 2.75) / 360.0;
+        public static final double TICKS_PER_DEGREE = TURRET_TICKS_PER_DEGREE;
 
-        // UPDATED: +/-190 degrees
-        public static final double LIMIT_DEGREES = 190.0;
-
-        // Begin slowing ahead of travel limits
-        private static final double SOFT_ZONE_DEG = 25.0;
-        private static final double LIMIT_LOOKAHEAD_S = 0.12;
-
-        // No general automatic motor power cap,
-        // but travel limit slowdown remains.
-        public static double KP = 0.018;
-        public static double KI = 0.0;
-        public static double KD = 0.0008;
-        public static double KF = 0.0;
-
-        public static final double MANUAL_POWER = 0.35;
-
-        private static final double DEADBAND_DEG = 0.8;
         private static final double MAX_FRAME_AGE_MS = 350.0;
-
-        // Odometry fallback timeout
-        public static double ODOM_HOLD_SEC = 5.0;
-
-        private static final double TARGET_ALPHA = 0.35;
-
-        private static final double CAMERA_FWD_IN =
-                0.094 * 39.3700787;
-
-        // Tag centers along the selected four-tag strip
-        private static final double[] MEMBER_X_IN = {
-                -6.5, -2.75, 2.75, 6.5
-        };
-
-        public static double TAG_ORDER_SIGN = 1.0;
-        public static double AIM_TRIM_DEG = 0.0;
 
         private final DcMotorEx motor;
         private final Limelight3A limelight;
-
-        private final int zeroTicks;
+        private final TurretTracker tracker = new TurretTracker();
+        private int zeroTicks;
         private int directionSign = 1;
+        private double lastAngle = 0.0;
+        private double lastTs = Double.NaN, lastTsChange = Double.NEGATIVE_INFINITY;
+        // Flight recorder: everything the tracker was given and what it decided, so a run can be
+        // looked at (and replayed) afterwards. /sdcard/FIRST/yessing_turret_log.csv, last run only
+        // (the one before is kept as ..._prev.csv). Pull with: adb pull /sdcard/FIRST/yessing_turret_log.csv
+        private java.io.PrintWriter log;
+        private double logStatusAt = 0, logFrameTs = Double.NaN;
 
-        private boolean auto = false;
-        private boolean audienceSide = true;
-        private int firstTag = 34;
-
-        private double targetDeg = 0.0;
-        private double integral = 0.0;
-        private double lastError = 0.0;
-
-        private double lastS = Double.NaN;
-        private double lastAngle = Double.NaN;
-        private double rateDegS = 0.0;
-
-        private double lastSeenS =
-                Double.NEGATIVE_INFINITY;
-
-        private double distanceIn = Double.NaN;
-        private double visionErrorDeg = Double.NaN;
-
-        // Remembered target in Pinpoint coordinate frame
-        private double targetX = Double.NaN;
-        private double targetY = Double.NaN;
-
-        private int tagCount = 0;
-        private int rawTagCount = 0;
-        private int acceptedTagId = -1;
-
-        private double estimatedCenterXIn =
-                Double.NaN;
-
-        private boolean frameFresh = false;
-        private String state = "MANUAL";
-
-        // Pose and turret history for Limelight latency
-        private static final class Sample {
-
-            double t;
-            double x;
-            double y;
-            double heading;
-            double turret;
-
-            Sample(
-                    double t,
-                    double x,
-                    double y,
-                    double heading,
-                    double turret
-            ) {
-                this.t = t;
-                this.x = x;
-                this.y = y;
-                this.heading = heading;
-                this.turret = turret;
+        StartupTurretController(HardwareMap hw) {
+            motor = hw.get(DcMotorEx.class, TURRET_NAME);
+            Limelight3A found = null;
+            if (USE_LIMELIGHT || RELOCALIZE_SEC > 0) {
+                try {
+                    found = hw.get(Limelight3A.class, LIMELIGHT_NAME);
+                } catch (RuntimeException e) {
+                    found = null; // not in the configuration: odometry alone
+                }
+            }
+            limelight = found;
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            // Current encoder position becomes home
+            zeroTicks = motor.getCurrentPosition();
+            if (limelight != null) {
+                limelight.pipelineSwitch(0);
+                limelight.start();
+            }
+            try {
+                java.io.File file = new java.io.File("/sdcard/FIRST/yessing_turret_log.csv");
+                if (file.exists()) file.renameTo(new java.io.File("/sdcard/FIRST/yessing_turret_log_prev.csv"));
+                log = new java.io.PrintWriter(new java.io.BufferedWriter(new java.io.FileWriter(file), 1 << 16));
+                log.println("# P,t,angle,x,y,headingRad,stick,power | F,t,frameTs,latencyMs,n,(id,tx,x,y,z,area)* | S,t,key=value...");
+            } catch (Exception e) {
+                log = null; // no recording, the robot runs the same
             }
         }
 
-        private final ArrayDeque<Sample> history =
-                new ArrayDeque<>();
-
-        StartupTurretController(HardwareMap hw) {
-
-            motor = hw.get(
-                    DcMotorEx.class,
-                    TURRET_NAME
-            );
-
-            limelight = hw.get(
-                    Limelight3A.class,
-                    LIMELIGHT_NAME
-            );
-
-            motor.setZeroPowerBehavior(
-                    DcMotor.ZeroPowerBehavior.BRAKE
-            );
-
-            motor.setMode(
-                    DcMotor.RunMode.RUN_WITHOUT_ENCODER
-            );
-
-            // Current encoder position becomes home
-            zeroTicks = motor.getCurrentPosition();
-
-            limelight.pipelineSwitch(0);
-            limelight.start();
+        private void record(double now, double angle, Pose pose, double stick, TurretTracker.Frame frame, double power) {
+            if (log == null) return;
+            java.util.Locale us = java.util.Locale.US;
+            log.println(String.format(us, "P,%.3f,%.2f,%.2f,%.2f,%.4f,%.2f,%.3f", now, angle,
+                    pose == null ? Double.NaN : pose.getX(), pose == null ? Double.NaN : pose.getY(),
+                    pose == null ? Double.NaN : pose.getHeading(), stick, power));
+            if (frame != null && frame.timestampMs != logFrameTs) {
+                logFrameTs = frame.timestampMs;
+                StringBuilder b = new StringBuilder(String.format(us, "F,%.3f,%.1f,%.1f,%d", now, frame.timestampMs,
+                        frame.latencyMs, frame.tags.length));
+                for (TurretTracker.Tag t : frame.tags)
+                    b.append(String.format(us, ",%d,%.2f,%.2f,%.2f,%.2f,%.3f", t.id, t.txDeg, t.x, t.y, t.z, t.area));
+                log.println(b);
+            }
+            if (now >= logStatusAt) {
+                logStatusAt = now + 0.25;
+                double[] odo = tracker.getOdometryCheck();
+                log.println(String.format(us,
+                        "S,%.3f,auto=%b,cell=%d,state=%s,target=%.2f,dist=%.1f,tags=%d,raw=%d,visErr=%.2f,tagH=%.1f,official=%b,"
+                                + "pitch=%.0f,calibrated=%b,upright=%b,scale=%.2f,odoSign=%d,aim=%d,odoF=%.2f,odoS=%.2f,shotAngle=%.0f,lead=%.1f,rate=%.1f,signs=%s",
+                        now, tracker.isAuto(), tracker.getFirstTag(), tracker.status().replace(',', ';'), tracker.getTargetDeg(),
+                        tracker.getDistanceIn(), tracker.getTagCount(), tracker.getRawTagCount(), tracker.getVisionErrorDeg(),
+                        tracker.getTagHeightIn(), tracker.isOfficialGeometry(), tracker.getCameraPitchDeg(),
+                        tracker.isCameraCalibrated(), tracker.isCameraUpright(), tracker.getLimelightScale(),
+                        tracker.getOdomSign(), tracker.getAimDirection(), odo[0], odo[1], tracker.getShotAngleDeg(),
+                        tracker.getLeadIn(), tracker.getTargetRateDegS(),
+                        tracker.getSignNote().replace(',', ';')));
+                log.flush();
+            }
         }
 
-        public void setDirectionSign(int sign) {
-            directionSign = sign >= 0 ? 1 : -1;
+        public void setDirectionSign(int sign) { directionSign = sign >= 0 ? 1 : -1; }
+        /** Keep the AUTO's turret zero instead of the encoder count at this INIT. */
+        public void setZeroTicks(int ticks) { zeroTicks = ticks; }
+        public void setAuto(boolean on) { tracker.setAuto(on); }
+        /** Auto-aim on; if it already was, clear a turret fault and try again. */
+        public void autoOn() { tracker.setAuto(true); tracker.clearFault(); }
+        public void selectCluster(boolean blue, boolean audience) { tracker.selectCluster(blue, audience); }
+        public boolean isAuto() { return tracker.isAuto(); }
+        public boolean isAudienceSide() { return tracker.isAudienceSide(); }
+        public int getFirstTag() { return tracker.getFirstTag(); }
+        public double getDistanceIn() { return tracker.getDistanceIn(); }
+        public double getShotAngleDeg() { return tracker.getShotAngleDeg(); }
+        public double getVisionErrorDeg() { return tracker.getVisionErrorDeg(); }
+        public double getCenterXIn() { return tracker.getCenterXIn(); }
+        public int getTagCount() { return tracker.getTagCount(); }
+        public int getRawTagCount() { return tracker.getRawTagCount(); }
+        public int getAcceptedTagId() { return tracker.getAcceptedTagId(); }
+        public boolean isFrameFresh() { return tracker.isFrameFresh(); }
+        public double getTagHeightIn() { return tracker.getTagHeightIn(); }
+        public boolean isOfficialGeometry() { return tracker.isOfficialGeometry(); }
+        public String getSignNote() { return tracker.getSignNote(); }
+        /** How odometry's travel compares with what the camera saw, in words. */
+        public String getOdometryNote() {
+            double[] seen = tracker.getOdometryCheck(), fix = tracker.getOdometryFix();
+            if (Double.isNaN(seen[0]) && Double.isNaN(seen[1])) return "not checked yet (drive a little with tags in view)";
+            StringBuilder note = new StringBuilder();
+            String[] names = {"forward", "sideways"};
+            boolean bad = false;
+            for (int i = 0; i < 2; i++) {
+                if (i > 0) note.append(", ");
+                if (Double.isNaN(seen[i])) { note.append(names[i]).append(" ?"); continue; }
+                note.append(String.format("%s x%.2f", names[i], seen[i]));
+                if (Math.abs(seen[i] - 1.0) > 0.2) bad = true;
+            }
+            if (!bad) return "matches the camera (" + note + ")";
+            return String.format("DOES NOT MATCH THE CAMERA (%s). -1 = pod counting backwards. Using x%.1f / x%.1f",
+                    note, fix[0], fix[1]);
         }
 
-        public boolean isAuto() {
-            return auto;
+        public String getCameraNote() {
+            double scale = tracker.getLimelightScale();
+            return String.format("tilt %.0f deg%s, %s, 3D scale %s", tracker.getCameraPitchDeg(),
+                    tracker.isCameraCalibrated() ? " (measured)" : " (configured, not measured yet)",
+                    tracker.isCameraUpright() ? "upright" : "UPSIDE DOWN",
+                    Double.isNaN(scale) ? "not checked yet"
+                            : Math.abs(scale - 1.0) > 0.12 ? String.format("x%.2f - CHECK TAG SIZE IN THE LIMELIGHT (82.55 mm); corrected", scale)
+                            : String.format("x%.2f ok", scale));
         }
-
-        public int getFirstTag() {
-            return firstTag;
+        public boolean isAimed(double now) { return tracker.isAimed(now, lastAngle); }
+        public String status() { return tracker.status(); }
+        public double[] poseCorrection(double now) { return tracker.poseCorrection(now); }
+        public double getLeadIn() { return tracker.getLeadIn(); }
+        public String getRelocalizeNote(double now) {
+            return USE_LIMELIGHT ? "off (the camera is aiming)" : !(RELOCALIZE_SEC > 0) ? "off (RELOCALIZE_SEC = 0)"
+                    : limelight == null ? "NO LIMELIGHT FOUND - odometry alone" : tracker.getRelocalizeNote(now);
         }
 
         public double angleDeg() {
-            return directionSign *
-                    (motor.getCurrentPosition() - zeroTicks)
-                    / TICKS_PER_DEGREE;
+            return directionSign * (motor.getCurrentPosition() - zeroTicks) / TICKS_PER_DEGREE;
         }
 
-        public double getDistanceIn() {
-            return distanceIn;
-        }
-
-        public double getVisionErrorDeg() {
-            return visionErrorDeg;
-        }
-
-        public int getTagCount() {
-            return tagCount;
-        }
-
-        public int getRawTagCount() {
-            return rawTagCount;
-        }
-
-        public int getAcceptedTagId() {
-            return acceptedTagId;
-        }
-
-        public boolean isFrameFresh() {
-            return frameFresh;
-        }
-
-        public double getCenterXIn() {
-            return estimatedCenterXIn;
-        }
-
-        public String status() {
-            return state;
-        }
-
-        public double getTargetDeg() {
-            return targetDeg;
-        }
-
-        public double getLastFixAge(double now) {
-            return Double.isFinite(lastSeenS)
-                    ? now - lastSeenS
-                    : Double.NaN;
-        }
-
-        public boolean isOdomTracking(double now) {
-
-            return auto
-                    && Double.isFinite(targetX)
-                    && Double.isFinite(targetY)
-                    && now - lastSeenS <= ODOM_HOLD_SEC
-                    && tagCount == 0;
-        }
-
-        public void resetController() {
-            resetPid();
-        }
-
-        public void toggleAuto() {
-
-            auto = !auto;
-            targetDeg = angleDeg();
-            resetPid();
-        }
-
-        public void clearRememberedTarget() {
-            targetX = Double.NaN;
-            targetY = Double.NaN;
-            lastSeenS = Double.NEGATIVE_INFINITY;
-            distanceIn = Double.NaN;
-            history.clear();
-            resetPid();
-        }
-
-        public void selectCluster(
-                boolean blue,
-                boolean audience
-        ) {
-
-            audienceSide = audience;
-
-            firstTag =
-                    blue
-                            ? (audience ? 38 : 42)
-                            : (audience ? 34 : 30);
-
-            clearRememberedTarget();
-            tagCount = 0;
-        }
-
-        private void resetPid() {
-            integral = 0.0;
-            lastError = 0.0;
-            lastS = Double.NaN;
-        }
-
-        private static double clip(
-                double x,
-                double lo,
-                double hi
-        ) {
-            return Math.max(lo, Math.min(hi, x));
-        }
-
-        private static double wrapDeg(double degrees) {
-
-            return ((degrees + 180.0) % 360.0 + 360.0)
-                    % 360.0 - 180.0;
-        }
-
-        private static double wrapRad(double radians) {
-
-            return Math.atan2(
-                    Math.sin(radians),
-                    Math.cos(radians)
-            );
-        }
-
-        private Sample interpolated(double time) {
-
-            if (history.isEmpty()) {
-                return null;
+        /** The Limelight's latest result as plain numbers, or null if there is none / it is stale. */
+        private TurretTracker.Frame readFrame(double now) {
+            if (limelight == null) return null;
+            LLResult result = limelight.getLatestResult();
+            if (result == null || result.getStaleness() > MAX_FRAME_AGE_MS) return null;
+            TurretTracker.Frame frame = new TurretTracker.Frame();
+            // "ts" changes only on a new camera frame; the hub re-polls the same frame every 10 ms.
+            // If this firmware does not send it (0, or never changing), fall back to when the hub
+            // received the result.
+            double ts = result.getTimestamp();
+            if (ts != lastTs) {
+                lastTs = ts;
+                lastTsChange = now;
             }
-
-            Sample prev = null;
-
-            for (Sample s : history) {
-
-                if (s.t >= time) {
-
-                    if (prev == null) {
-                        return s;
-                    }
-
-                    double fraction = clip(
-                            (time - prev.t) /
-                                    Math.max(
-                                            1e-6,
-                                            s.t - prev.t
-                                    ),
-                            0.0,
-                            1.0
-                    );
-
-                    return new Sample(
-                            time,
-                            prev.x +
-                                    fraction * (s.x - prev.x),
-                            prev.y +
-                                    fraction * (s.y - prev.y),
-                            prev.heading +
-                                    fraction * wrapRad(
-                                            s.heading - prev.heading
-                                    ),
-                            prev.turret +
-                                    fraction * (s.turret - prev.turret)
-                    );
-                }
-
-                prev = s;
-            }
-
-            return history.peekLast();
-        }
-
-        private void samplePose(
-                Pose pose,
-                double turretDeg,
-                double now
-        ) {
-
-            if (pose == null) {
-                return;
-            }
-
-            if (!Double.isFinite(pose.getX())
-                    || !Double.isFinite(pose.getY())
-                    || !Double.isFinite(pose.getHeading())) {
-                return;
-            }
-
-            history.addLast(
-                    new Sample(
-                            now,
-                            pose.getX(),
-                            pose.getY(),
-                            pose.getHeading(),
-                            turretDeg
-                    )
-            );
-
-            while (!history.isEmpty()
-                    && now - history.peekFirst().t > 1.0) {
-
-                history.removeFirst();
-            }
-        }
-
-        private static double[] axisXY(
-                double x,
-                double y,
-                double heading
-        ) {
-
-            double forward =
-                    TURRET_AXIS_OFFSET_FWD_IN;
-
-            double left =
-                    TURRET_AXIS_OFFSET_LEFT_IN;
-
-            return new double[]{
-                    x + forward * Math.cos(heading)
-                            - left * Math.sin(heading),
-
-                    y + forward * Math.sin(heading)
-                            + left * Math.cos(heading)
-            };
-        }
-
-        // =====================================================
-        // TURRET UPDATE
-        // =====================================================
-
-        public void update(
-                double manualStickX,
-                Pose pose,
-                double now
-        ) {
-
-            final double angle = angleDeg();
-
-            double dt =
-                    Double.isNaN(lastS)
-                            ? 0.02
-                            : clip(
-                            now - lastS,
-                            0.005,
-                            0.1
-                    );
-
-            rateDegS =
-                    Double.isNaN(lastAngle)
-                            ? 0.0
-                            : (angle - lastAngle) / dt;
-
-            lastS = now;
-            lastAngle = angle;
-
-            samplePose(pose, angle, now);
-            observe(now);
-
-            // ---------------- MANUAL
-            if (!auto) {
-
-                double power =
-                        Math.abs(manualStickX) < 0.06
-                                ? 0.0
-                                : -manualStickX
-                                * MANUAL_POWER
-                                * directionSign;
-
-                applyLimitedPower(power, angle);
-
-                targetDeg = angle;
-
-                state = "MANUAL";
-
-                return;
-            }
-
-            // ---------------- AUTO
-
-            boolean targetStored =
-                    Double.isFinite(targetX)
-                            && Double.isFinite(targetY);
-
-            boolean useful =
-                    targetStored
-                            && now - lastSeenS <= ODOM_HOLD_SEC;
-
-            if (useful
-                    && pose != null
-                    && Double.isFinite(pose.getX())
-                    && Double.isFinite(pose.getY())
-                    && Double.isFinite(pose.getHeading())) {
-
-                double[] axis = axisXY(
-                        pose.getX(),
-                        pose.getY(),
-                        pose.getHeading()
-                );
-
-                double dx = targetX - axis[0];
-                double dy = targetY - axis[1];
-
-                distanceIn = Math.hypot(dx, dy);
-
-                // Target bearing relative to chassis heading
-                double desired = wrapDeg(
-                        Math.toDegrees(
-                                Math.atan2(dy, dx)
-                                        - pose.getHeading()
-                        )
-                );
-
-                targetDeg = chooseEquivalent(
-                        angle,
-                        desired
-                );
-
-                state =
-                        tagCount > 0
-                                ? "VISION LOCK "
-                                + tagCount + " TAG(S)"
-                                : String.format(
-                                "ODOM HOLD %.1fs",
-                                now - lastSeenS
-                        );
-
-            } else {
-
-                // Don't continue tracking an expired target
-                targetDeg = angle;
-                integral = 0.0;
-
-                state =
-                        !targetStored
-                                ? "WAIT FOR TARGET"
-                                : "ODOM EXPIRED - HOLD";
-
-                distanceIn = Double.NaN;
-            }
-
-            double error = targetDeg - angle;
-
-            if (Math.abs(error) < DEADBAND_DEG) {
-
-                applyLimitedPower(0.0, angle);
-
-                lastError = error;
-                integral = 0.0;
-
-                return;
-            }
-
-            integral = clip(
-                    integral + error * dt,
-                    -40.0,
-                    40.0
-            );
-
-            double derivative =
-                    (error - lastError) / dt;
-
-            lastError = error;
-
-            // Position PIDF
-            double power =
-                    KP * error
-                            + KI * integral
-                            + KD * derivative
-                            + KF * Math.signum(error);
-
-            // Full available motor power
-            applyLimitedPower(
-                    clip(power, -1.0, 1.0) * directionSign,
-                    angle
-            );
-        }
-
-        // =====================================================
-        // TRAVEL LIMIT PROTECTION
-        // =====================================================
-
-        private void applyLimitedPower(
-                double motorPower,
-                double angle
-        ) {
-
-            double logical =
-                    motorPower * directionSign;
-
-            // Predict near-future encoder angle
-            double forecast =
-                    angle + rateDegS * LIMIT_LOOKAHEAD_S;
-
-            if (logical > 0.0) {
-
-                if (angle >= LIMIT_DEGREES) {
-
-                    logical = 0.0;
-
-                } else {
-
-                    logical *= clip(
-                            (LIMIT_DEGREES -
-                                    Math.max(angle, forecast))
-                                    / SOFT_ZONE_DEG,
-                            0.0,
-                            1.0
-                    );
-                }
-
-            } else if (logical < 0.0) {
-
-                if (angle <= -LIMIT_DEGREES) {
-
-                    logical = 0.0;
-
-                } else {
-
-                    logical *= clip(
-                            (LIMIT_DEGREES +
-                                    Math.min(angle, forecast))
-                                    / SOFT_ZONE_DEG,
-                            0.0,
-                            1.0
-                    );
-                }
-            }
-
-            motor.setPower(
-                    clip(
-                            logical * directionSign,
-                            -1.0,
-                            1.0
-                    )
-            );
-        }
-
-        // =====================================================
-        // APRILTAG DETECTION
-        // =====================================================
-
-        private void observe(double now) {
-
-            tagCount = 0;
-            rawTagCount = 0;
-            acceptedTagId = -1;
-
-            frameFresh = false;
-            estimatedCenterXIn = Double.NaN;
-            visionErrorDeg = Double.NaN;
-
-            LLResult result =
-                    limelight.getLatestResult();
-
-            if (result == null
-                    || result.getStaleness()
-                    > MAX_FRAME_AGE_MS) {
-                return;
-            }
-
-            frameFresh = true;
-
-            List<LLResultTypes.FiducialResult> tags =
-                    result.getFiducialResults();
-
-            if (tags == null || tags.isEmpty()) {
-                return;
-            }
-
-            rawTagCount = tags.size();
-
-            double sumX = 0.0;
-            double sumZ = 0.0;
-            double sumW = 0.0;
-            double best = -1.0;
-
+            frame.timestampMs = ts != 0.0 && now - lastTsChange < 1.0 ? ts : result.getControlHubTimeStamp();
+            frame.latencyMs = Math.max(0.0, result.getStaleness())
+                    + Math.max(0.0, result.getCaptureLatency())
+                    + Math.max(0.0, result.getTargetingLatency());
+            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+            if (tags == null) return frame;
+            java.util.ArrayList<TurretTracker.Tag> out = new java.util.ArrayList<>();
             for (LLResultTypes.FiducialResult tag : tags) {
-
-                int slot =
-                        tag.getFiducialId() - firstTag;
-
-                // Only selected four-tag cluster
-                if (slot < 0 || slot >= 4) {
-                    continue;
-                }
-
-                if (!Double.isFinite(
-                        tag.getTargetXDegrees()
-                )) {
-                    continue;
-                }
-
                 try {
-
-                    Position p =
-                            tag.getTargetPoseCameraSpace()
-                                    .getPosition()
-                                    .toUnit(DistanceUnit.INCH);
-
-                    double z = Math.abs(p.z);
-
-                    if (!Double.isFinite(z)
-                            || z < 10.0
-                            || z > 350.0) {
-                        continue;
-                    }
-
-                    double x =
-                            z * Math.tan(
-                                    Math.toRadians(
-                                            tag.getTargetXDegrees()
-                                    )
-                            );
-
-                    double centerX =
-                            x - TAG_ORDER_SIGN
-                                    * MEMBER_X_IN[slot];
-
-                    double weight =
-                            Math.max(
-                                    0.05,
-                                    tag.getTargetArea()
-                            );
-
-                    if (!Double.isFinite(centerX)) {
-                        continue;
-                    }
-
-                    sumX += centerX * weight;
-                    sumZ += z * weight;
-                    sumW += weight;
-
-                    tagCount++;
-
-                    if (weight > best) {
-                        best = weight;
-                        acceptedTagId =
-                                tag.getFiducialId();
-                    }
-
+                    Position p = tag.getTargetPoseCameraSpace().getPosition().toUnit(DistanceUnit.INCH);
+                    TurretTracker.Tag t = new TurretTracker.Tag();
+                    t.id = tag.getFiducialId();
+                    t.txDeg = tag.getTargetXDegrees();
+                    t.x = p.x;
+                    t.y = p.y;
+                    t.z = p.z;
+                    t.area = tag.getTargetArea();
+                    out.add(t);
                 } catch (RuntimeException ignored) {
                     // Skip malformed tag pose
                 }
             }
-
-            if (tagCount == 0 || sumW <= 0.0) {
-                return;
-            }
-
-            double cx = sumX / sumW;
-            double cz = sumZ / sumW;
-
-            estimatedCenterXIn = cx;
-
-            visionErrorDeg =
-                    Math.toDegrees(
-                            Math.atan2(cx, cz)
-                    ) + AIM_TRIM_DEG;
-
-            // Confirmed reversed aiming direction
-            double correction =
-                    -AUTO_AIM_DIRECTION
-                            * visionErrorDeg;
-
-            double range =
-                    Math.hypot(
-                            cx,
-                            cz + CAMERA_FWD_IN
-                    );
-
-            // Compensate for camera latency
-            double latencyMs =
-                    Math.max(
-                            0.0,
-                            result.getStaleness()
-                    )
-                            + Math.max(
-                            0.0,
-                            result.getCaptureLatency()
-                    )
-                            + Math.max(
-                            0.0,
-                            result.getTargetingLatency()
-                    );
-
-            Sample atCapture =
-                    interpolated(
-                            now - latencyMs / 1000.0
-                    );
-
-            if (atCapture == null) {
-                return;
-            }
-
-            double[] axis = axisXY(
-                    atCapture.x,
-                    atCapture.y,
-                    atCapture.heading
-            );
-
-            double absolute =
-                    atCapture.heading
-                            + Math.toRadians(
-                            atCapture.turret + correction
-                    );
-
-            double mx =
-                    axis[0]
-                            + range * Math.cos(absolute);
-
-            double my =
-                    axis[1]
-                            + range * Math.sin(absolute);
-
-            if (!Double.isFinite(mx)
-                    || !Double.isFinite(my)) {
-                return;
-            }
-
-            if (!Double.isFinite(targetX)
-                    || now - lastSeenS > ODOM_HOLD_SEC) {
-
-                targetX = mx;
-                targetY = my;
-
-            } else {
-
-                targetX += TARGET_ALPHA
-                        * (mx - targetX);
-
-                targetY += TARGET_ALPHA
-                        * (my - targetY);
-            }
-
-            lastSeenS = now;
+            frame.tags = out.toArray(new TurretTracker.Tag[0]);
+            return frame;
         }
 
-        // =====================================================
-        // LEGAL ANGLE SELECTION: +/-190 DEGREES
-        // =====================================================
+        public void update(double manualStickX, Pose pose, double now) {
+            TurretTracker.ODOMETRY_ONLY = limelight == null || !USE_LIMELIGHT;
+            TurretTracker.RELOCALIZE_SEC = RELOCALIZE_SEC;
+            TurretTracker.LEAD_SCALE = SHOT_LEAD_SCALE;
+            TurretTracker.SHOT_ANGLE_DEG = SHOT_ANGLE_DEG;
+            TurretTracker.SHOT_RISE_IN = ENTRY_HEIGHT_IN - SHOT_EXIT_HEIGHT_IN;
+            TurretTracker.AIM_DIRECTION = AUTO_AIM_DIRECTION;
+            // the tracker's trim is in the camera picture's sense; ours is in the driver's
+            TurretTracker.AIM_TRIM_DEG = tracker.getOdomSign() * tracker.getAimDirection() * AIM_TRIM_RIGHT_DEG;
+            TurretTracker.ODOM_SIGN = TURRET_ODOM_SIGN;
+            TurretTracker.AUTO_SIGNS = AUTO_SIGNS;
+            TurretTracker.ODO_FIX_FWD = ODOMETRY_FIX_FWD;
+            TurretTracker.ODO_FIX_SIDE = ODOMETRY_FIX_SIDE;
+            TurretTracker.KP = TURRET_P;
+            TurretTracker.KI = TURRET_I;
+            TurretTracker.KD = TURRET_D;
+            TurretTracker.KF = TURRET_F;
+            TurretTracker.KV = TURRET_KV;
+            TurretTracker.STALL_BOOST_PER_SEC = TURRET_STALL_BOOST_PER_SEC;
+            TurretTracker.STALL_BOOST_MAX = TURRET_STALL_BOOST_MAX;
+            TurretTracker.AXIS_FWD_IN = TURRET_AXIS_OFFSET_FWD_IN;
+            TurretTracker.AXIS_LEFT_IN = TURRET_AXIS_OFFSET_LEFT_IN;
+            TurretTracker.CAMERA_FWD_IN = CAMERA_FWD_IN;
+            TurretTracker.CAMERA_HEIGHT_IN = CAMERA_HEIGHT_IN;
+            TurretTracker.CAMERA_PITCH_DEG = CAMERA_PITCH_DEG;
+            TurretTracker.TAG_HEIGHT_UP_IN = TAG_HEIGHT_UP_IN;
+            TurretTracker.TAG_HEIGHT_DOWN_IN = TAG_HEIGHT_DOWN_IN;
+            TurretTracker.ENTRY_OFFSET_IN = ENTRY_OFFSET_IN;
+            TurretTracker.AIM_DEEPER_IN = AIM_DEEPER_IN;
+            TurretTracker.AUTO_CELL_SWITCH = AUTO_CELL_SWITCH;
+            TurretTracker.CELL_SWITCH_SEC = CELL_SWITCH_SEC;
+            TurretTracker.AUTO_SCAN = AUTO_SCAN;
+            TurretTracker.SCAN_DEG_PER_SEC = SCAN_DEG_PER_SEC;
 
-        private static double chooseEquivalent(
-                double current,
-                double desired
-        ) {
-
-            double best = clip(
-                    desired,
-                    -LIMIT_DEGREES,
-                    LIMIT_DEGREES
-            );
-
-            double cost = Double.POSITIVE_INFINITY;
-
-            for (int k = -2; k <= 2; k++) {
-
-                double candidate =
-                        desired + 360.0 * k;
-
-                if (candidate < -LIMIT_DEGREES
-                        || candidate > LIMIT_DEGREES) {
-                    continue;
-                }
-
-                double d =
-                        Math.abs(candidate - current);
-
-                if (d < cost) {
-                    cost = d;
-                    best = candidate;
-                }
+            lastAngle = angleDeg();
+            boolean poseOk = pose != null;
+            TurretTracker.Frame frame = readFrame(now);
+            double power = tracker.update(now, lastAngle,
+                    poseOk ? pose.getX() : Double.NaN,
+                    poseOk ? pose.getY() : Double.NaN,
+                    poseOk ? pose.getHeading() : Double.NaN,
+                    manualStickX, frame);
+            try {
+                record(now, lastAngle, pose, manualStickX, frame, power);
+            } catch (RuntimeException e) {
+                log = null; // recording must never stop the robot
             }
-
-            return best;
+            // The tracker's power is in the angle's sense; the motor's may be reversed.
+            motor.setPower(Range.clip(power * directionSign, -1.0, 1.0));
         }
 
         public void stop() {
             motor.setPower(0.0);
+            if (log != null) {
+                log.close();
+                log = null;
+            }
         }
     }
 }

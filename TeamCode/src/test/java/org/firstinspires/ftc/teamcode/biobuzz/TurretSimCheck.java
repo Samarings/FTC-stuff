@@ -4,6 +4,8 @@ import static org.firstinspires.ftc.teamcode.biobuzz.RobotConstants.*;
 
 import com.pedropathing.geometry.Pose;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import org.firstinspires.ftc.teamcode.biobuzz.teleop.MainTeleOp;
+import org.firstinspires.ftc.teamcode.biobuzz.teleop.TurretTracker;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
@@ -55,6 +57,9 @@ public class TurretSimCheck {
         TURRET_TICKS_PER_DEG = TPD;
 
         clusterCenter();
+        teleopClusterCenter();
+        teleopFieldGeometry();
+        trackerStallCutoff();
         setpointChoice();
         stepAndFlip();
         System.out.println("-- lock, no field pose (TeleOp): target found from the tags");
@@ -82,6 +87,133 @@ public class TurretSimCheck {
         near(Vision.centerOf(new double[]{0, 0, 5.2, 8.2}, new boolean[]{false, false, true, true}),
                 5.2 + (0 - 2.75) * (8.2 - 5.2) / (6.5 - 2.75), 1e-9, "2-tag extrapolation");
         System.out.println("ok  cluster center: 4 tags = average, 2-3 tags = spacing, also one-sided");
+    }
+
+    /** The tracker's floor-plane center: exact from any viewing angle and any subset of tags. */
+    static void teleopClusterCenter() {
+        double cx = 40, cy = 25, a = Math.toRadians(70); // row seen 70 deg off square-on
+        for (int mask = 15; mask >= 1; mask--) {
+            double[] s = new double[4], x = new double[4], y = new double[4];
+            int n = 0;
+            for (int i = 0; i < 4; i++) {
+                if ((mask >> i & 1) == 0) continue;
+                s[n] = Vision.STRIP_IN[i];
+                x[n] = cx + s[n] * Math.cos(a);
+                y[n] = cy + s[n] * Math.sin(a);
+                n++;
+            }
+            // one tag needs the row direction; two or more find it themselves
+            double[] c = TurretTracker.clusterCenter(s, x, y, n, Math.cos(a), Math.sin(a));
+            near(c[0], cx, 1e-9, "teleop center x, mask " + mask);
+            near(c[1], cy, 1e-9, "teleop center y, mask " + mask);
+            if (n >= 2) near(c[2], Math.cos(a), 1e-9, "row direction from the fit, mask " + mask);
+        }
+        double[] one = TurretTracker.clusterCenter(new double[]{6.5}, new double[]{3}, new double[]{4}, 1,
+                Double.NaN, Double.NaN);
+        near(one[0], 3, 0, "1 tag, direction unknown: that tag");
+        System.out.println("ok  teleop cluster center: exact at 70 deg off-axis for every tag subset");
+    }
+
+    /** MainTeleOp's aim point and shot arc against the manual's HIVE geometry. */
+    static void teleopFieldGeometry() {
+        // Audience CELL: IDs count up along +x, opening faces the audience wall (-y).
+        // field +x = (1, 0) in these checks
+        double[] e = TurretTracker.entryPoint(60, 55, 1, 0, true, 4.3);
+        near(e[0], 60, 1e-9, "audience entry x");
+        near(e[1], 55 - 4.3, 1e-9, "audience entry is toward the audience wall");
+        // Far CELL: IDs count up along -x, opening faces the far wall (+y).
+        e = TurretTracker.entryPoint(60, 89, 1, 0, false, 4.3);
+        near(e[1], 89 + 4.3, 1e-9, "far entry is toward the far wall");
+        // Strip direction not known yet: aim at the tags as before.
+        e = TurretTracker.entryPoint(60, 55, Double.NaN, Double.NaN, true, 4.3);
+        near(e[1], 55, 0, "no direction: no offset");
+
+        // A ball leaving at the computed speed is exactly `rise` higher after `d` of floor.
+        double angle = 60, rise = 56.8 - 14;
+        for (double d : new double[]{40, 59, 90, 130}) {
+            double v = MainTeleOp.shotSpeed(d, angle, rise), a = Math.toRadians(angle);
+            double t = d / (v * Math.cos(a));
+            near(v * Math.sin(a) * t - 0.5 * 386.09 * t * t, rise, 1e-6, "arc reaches the opening at " + d);
+        }
+        check(Double.isNaN(MainTeleOp.shotSpeed(20, angle, rise)), "too close for the arc -> NaN");
+
+        double keepAngle = MainTeleOp.SHOT_ANGLE_DEG;
+        double[] keepPoints = MainTeleOp.RPM_POINTS;
+        MainTeleOp.SHOT_ANGLE_DEG = angle;
+        MainTeleOp.RPM_POINTS = new double[0]; // no measured shots: the arc formula
+        near(MainTeleOp.calculateAutoRpm(MainTeleOp.DISTANCE_REFERENCE_IN), MainTeleOp.RPM_REFERENCE, 1e-6,
+                "tuned shot keeps its RPM");
+        check(MainTeleOp.calculateAutoRpm(120) > MainTeleOp.RPM_REFERENCE, "farther needs more RPM");
+        // measured shots: exact at each point, straight lines between, the end lines carried on
+        MainTeleOp.RPM_POINTS = new double[]{60, 2200, 75, 2350, 83, 2450};
+        near(MainTeleOp.calculateAutoRpm(75), 2350, 1e-9, "measured shot at 75 in");
+        near(MainTeleOp.calculateAutoRpm(83), 2450, 1e-9, "measured shot at 83 in");
+        near(MainTeleOp.calculateAutoRpm(79), 2400, 1e-9, "halfway between two shots");
+        near(MainTeleOp.calculateAutoRpm(67.5), 2275, 1e-9, "halfway in the first span");
+        near(MainTeleOp.calculateAutoRpm(91), 2550, 1e-9, "past the far end: last line carried on");
+        near(MainTeleOp.calculateAutoRpm(45), 2050, 1e-9, "before the near end: first line carried back");
+        near(MainTeleOp.calculateAutoRpm(500), MainTeleOp.SHOOTER_MAX_RPM, 1e-9, "never above the cap");
+        MainTeleOp.SHOT_ANGLE_DEG = keepAngle;
+        MainTeleOp.RPM_POINTS = keepPoints;
+        System.out.println("ok  teleop field geometry: opening offset side, shot arc, RPM from measured shots");
+    }
+
+    /** A turret that does not move under power (jam, dead encoder) must get its power cut. */
+    static void trackerStallCutoff() {
+        TurretTracker t = new TurretTracker();
+        t.selectCluster(false, true);
+        t.setAuto(true); // no tags: it sweeps, so it asks for power
+        double last = 1, peak = 0;
+        for (int i = 0; i < 400; i++) { // 4 s, encoder frozen at 0
+            last = t.update(i * 0.01, 0.0, 0, 0, 0, 0, null);
+            peak = Math.max(peak, Math.abs(last));
+        }
+        check(peak > 0.3, "the sweep asks for real power (so the test means something)");
+        check(last == 0 && t.isFaulted(), "frozen angle under power: power cut and fault latched");
+        t.toggleAuto();
+        t.toggleAuto();
+        check(!t.isFaulted(), "toggling auto clears the fault");
+        // With our tags in the picture the whole time, the turret provably stood still (a dead
+        // encoder would have swung them out of view): it is cut the same, then retries by itself.
+        TurretTracker seen = new TurretTracker();
+        seen.selectCluster(false, true);
+        seen.setAuto(true);
+        boolean cut = false, retried = false;
+        for (int i = 0; i < 800; i++) { // 8 s, encoder frozen at 0, tag 34 held 10 deg off center
+            TurretTracker.Tag tag = new TurretTracker.Tag();
+            tag.id = 34;
+            tag.txDeg = 10;
+            tag.z = 60;
+            tag.x = 60 * Math.tan(Math.toRadians(10));
+            tag.y = -30; // above the camera (Y is down)
+            tag.area = 1;
+            TurretTracker.Frame f = new TurretTracker.Frame();
+            f.timestampMs = i;
+            f.tags = new TurretTracker.Tag[]{tag};
+            double p = seen.update(i * 0.01, 0.0, 0, 0, 0, 0, f);
+            if (seen.isFaulted()) cut = true;
+            else if (cut && Math.abs(p) > 0.05) retried = true;
+        }
+        check(cut, "frozen angle with tags in view: power is still cut");
+        check(retried, "tags in view throughout: the turret tries again without the driver");
+        // and a turret that does move is never cut
+        TurretTracker ok = new TurretTracker();
+        ok.selectCluster(false, true);
+        ok.setAuto(true);
+        double angle = 0;
+        for (int i = 0; i < 400; i++) angle += 0.01 * 600 * ok.update(i * 0.01, angle, 0, 0, 0, 0, null);
+        check(!ok.isFaulted(), "a turret that moves is not faulted");
+        // autonomous pre-aim: hold a fixed angle, both directions, then back to 0
+        TurretTracker hold = new TurretTracker();
+        hold.setAuto(true);
+        double held = 0, clock = 0;
+        for (double want : new double[]{-15, 15, 0}) {
+            hold.holdAngle(want);
+            for (int i = 0; i < 300; i++, clock += 0.01) held += 0.01 * 600 * hold.update(clock, held, 0, 0, 0, 0, null);
+            near(held, want, 1.0, "holdAngle(" + want + ") gets there");
+            check(!hold.isFaulted(), "holdAngle does not trip the stall cutoff");
+        }
+        System.out.println("ok  tracker stall cutoff: jammed or blind turret loses power within about a second");
     }
 
     // ------------------------------------------------------------------ setpoint / flip rule
