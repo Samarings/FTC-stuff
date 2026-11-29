@@ -79,3 +79,5 @@ lint/generated/
 lint/outputs/
 lint/tmp/
 # lint/reports/
+# Browser automation logs (tool scratch, not project files)
+.playwright-mcp/
