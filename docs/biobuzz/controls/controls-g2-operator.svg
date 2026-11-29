@@ -182,8 +182,8 @@ btn-ps: 800, 520
 <rect x="1190" y="331.6" width="380" height="68.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
 <rect x="1200" y="339.6" width="141.2" height="28" rx="7" fill="#6A1B9A"/>
 <text x="1270.6" y="359.6" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">TRIANGLE △</text>
-<text x="1353.2" y="360.6" font-size="20" font-weight="bold" fill="#111">Switch CELL</text>
-<text x="1204" y="386.6" font-size="15" fill="#333">press after a TIP: the other CELL is up now</text>
+<text x="1353.2" y="360.6" font-size="20" font-weight="bold" fill="#111">Flip CELL by hand</text>
+<text x="1204" y="386.6" font-size="15" fill="#333">it normally follows the robot's side of the HIVE</text>
 <rect x="1190" y="406.5" width="380" height="68.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
 <rect x="1200" y="414.5" width="111.8" height="28" rx="7" fill="#9E9E9E"/>
 <text x="1255.9" y="434.5" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">CIRCLE ○</text>
@@ -221,6 +221,6 @@ btn-ps: 800, 520
 <rect x="930.5" y="850" width="16" height="16" rx="2" fill="#FFF" stroke="#9E9E9E" stroke-width="2" stroke-dasharray="3 2.5"/>
 <text x="954.5" y="862" font-size="16">Not used</text>
 <rect x="30" y="900" width="1540" height="75" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
-<text x="52" y="931" font-size="17"><tspan font-weight="bold">From START:</tspan> the flywheel spins, AUTO RPM is on and the turret auto-aims by itself.&#160;&#160;&#160;·&#160;&#160;&#160;After a TIP press TRIANGLE △ so the turret aims at the CELL that is now up.</text>
+<text x="52" y="931" font-size="17"><tspan font-weight="bold">From START:</tspan> the flywheel spins, AUTO RPM is on and the turret auto-aims by itself.&#160;&#160;&#160;·&#160;&#160;&#160;The turret aims at the CELL facing the robot; TRIANGLE △ flips it by hand.</text>
 </g>
 </svg>

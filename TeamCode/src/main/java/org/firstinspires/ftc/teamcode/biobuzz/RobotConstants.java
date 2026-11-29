@@ -203,7 +203,7 @@ public class RobotConstants {
 
     /**
      * Limelight field frame -> Pedro frame. Pedro = rotate(LL meters * 39.37, this angle)
-     * + (72, 72); Pedro heading = LL yaw + this angle. 0 means the BIOBUZZ field map was
+     * + the field centre (Field.CENTER_IN); Pedro heading = LL yaw + this angle. 0 means the BIOBUZZ field map was
      * built with origin at field center, +x toward the blue wall, +y toward the far wall.
      * VERIFY with LocalizationTest (park facing +x at a known spot).
      */
@@ -212,12 +212,15 @@ public class RobotConstants {
     // =====================================================================================
     // FIELD (red-side values; blue = rotate180). Confirm everything from field CAD.
     // =====================================================================================
-    public static double RED_HIVE_PIVOT_X = 59.3;
-    // ⚠ These conflict with the manual's ~18.8 in CELL spacing (would give 62.6 / 81.4).
-    public static double RED_AUDIENCE_CELL_X = 59.3;
-    public static double RED_AUDIENCE_CELL_Y = 56.6;
-    public static double RED_FAR_CELL_X = 59.3;
-    public static double RED_FAR_CELL_Y = 87.4;
+    // Checked 2026-11-28 against the manual's HIVE model and the Pedro visualizer's field
+    // image, on the real 141.5 in field: the HIVES are 25.5 in apart about the centre (70.75),
+    // and an up CELL's opening point is 17.37 in from the pivot line. The same numbers as
+    // TurretTracker (HIVE_X_RED_IN, OPENING_FROM_PIVOT_IN, FIELD_SIZE_IN). Were 59.3 / 56.6 / 87.4.
+    public static double RED_HIVE_PIVOT_X = 58.0;
+    public static double RED_AUDIENCE_CELL_X = 58.0;
+    public static double RED_AUDIENCE_CELL_Y = 53.4;
+    public static double RED_FAR_CELL_X = 58.0;
+    public static double RED_FAR_CELL_Y = 88.1;
 
     /** Up CELL opening: bottom lip ~54 in (team), top ~65.6 in (manual). */
     public static double CELL_OPENING_BOTTOM_IN = 54.0;
@@ -227,7 +230,7 @@ public class RobotConstants {
     /** Height of the downward-facing tag cluster. PLACEHOLDER estimate (brief: ~45 in). */
     public static double TAG_CLUSTER_HEIGHT_IN = 45.0;
 
-    /** HIVE frame footprint (obstacle), centered on (72, 72). */
+    /** HIVE frame footprint (obstacle), centered on the field's centre. */
     public static double HIVE_FRAME_SIZE_X_IN = 49.5;
     public static double HIVE_FRAME_SIZE_Y_IN = 39.0;
     /** Extra clearance around the HIVE frame for path checks. */

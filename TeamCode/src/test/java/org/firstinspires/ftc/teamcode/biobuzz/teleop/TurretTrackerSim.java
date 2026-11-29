@@ -61,11 +61,6 @@ public final class TurretTrackerSim {
     // Gear backlash: the turret (and the camera on it) lags the motor's encoder by up to half of this
     // either way. Turret yaw axis offset from the odometry point, robot frame (forward, left), inches.
     static double LASH_DEG = 0, AXIS_FWD = 0, AXIS_LEFT = 0;
-    // S19, shooting on the move. The shot as the team gave it: the ball leaves 55 deg above level, 16 in
-    // up, with whatever speed scores from the distance the tracker reports (that sets the RPM), plus the
-    // robot's own velocity. --lead=0 shows the same runs without the tracker leading its aim.
-    static final double SHOT_ANGLE = Math.toRadians(55), SHOT_EXIT_Z = 16, GRAVITY = 386.09;
-    static double LEAD = 1;
     // --llscale=2: the Limelight reports every 3D position this many times too far (wrong tag size set).
     static double LL_SCALE = 1;
     // Odometry faults (--odo=1,-1 --pod=4,3): what odometry reports per inch really travelled along the
@@ -152,8 +147,7 @@ public final class TurretTrackerSim {
         double breakaway = BREAKAWAY, dropout = DROPOUT, noiseMul = 1; boolean drift;
         double hideFrom = Double.NaN, hideTo = Double.NaN, unplugFrom = Double.NaN, unplugTo = Double.NaN;
         Tag3[] wall; double[] wallTarget;               // S8 practice board
-        boolean odomOnly;                               // S17 S18 S19: odometry reports the field pose, the camera only re-locates
-        boolean lead;                                   // S19: the tracker leads its aim for the robot's motion
+        boolean odomOnly;                               // S17 S18 S19: odometry reports the field pose; the camera re-locates and helps the aim
         double odoNoise;                                // S19: jitter on the reported position, inches (std)
         int frameMs = FRAME_MS, loopMs = 0;             // S19: camera faster than a slow OpMode loop, as on the robot
         double buttonAt = Double.NaN;                   // S18: the driver holds the re-locate button from then until it takes
@@ -174,7 +168,7 @@ public final class TurretTrackerSim {
 
     /** One OpMode-loop sample. */
     static final class S {
-        double t, x, y, err, errDown, dist, distErr, rep, needRep, power, poseErr, miss, lead; int nTags; String status;
+        double t, x, y, err, errDown, dist, distErr, rep, needRep, power, poseErr; int nTags; String status;
         boolean aud, audTruth, upVis;
     }
 
@@ -191,7 +185,6 @@ public final class TurretTrackerSim {
         TurretTracker.ODO_FIX_FWD = FIX_FWD;
         TurretTracker.ODO_FIX_SIDE = FIX_SIDE;
         TurretTracker.ODOMETRY_ONLY = r.odomOnly;
-        TurretTracker.LEAD_SCALE = r.lead ? LEAD : 0;
         int cfgOdomSign = TurretTracker.ODOM_SIGN;
         if (r.odomOnly) TurretTracker.ODOM_SIGN = r.enc; // no camera to learn it from: the team sets it
         TurretTracker tr = new TurretTracker();
@@ -279,14 +272,7 @@ public final class TurretTrackerSim {
                 if (fix != null) { fixX += fix[0]; fixY += fix[1]; }
 
                 S x = new S();
-                x.t = t; x.x = pose[0]; x.y = pose[1]; x.rep = trueAng; x.power = power; x.poseErr = Math.hypot(fixX, fixY); x.lead = tr.getLeadIn();
-                {   // A ball fired now: thrown along the turret hard enough to score from the distance the
-                    // tracker reports, and carried along by the robot. Where is it when it is level with the entry?
-                    double[] e = cell(r.blue, r.audUp(r.blue, t), true).entry, b = r.motion.apply(t - 0.001);
-                    double vx = (robot[0] - b[0]) / 0.001, vy = (robot[1] - b[1]) / 0.001, d = tr.getDistanceIn();
-                    double air = Math.sqrt(2 * Math.max(0, d * Math.tan(SHOT_ANGLE) - (e[2] - SHOT_EXIT_Z)) / GRAVITY);
-                    x.miss = Math.hypot(pose[0] + vx * air + d * Math.cos(psi) - e[0], pose[1] + vy * air + d * Math.sin(psi) - e[1]);
-                }
+                x.t = t; x.x = pose[0]; x.y = pose[1]; x.rep = trueAng; x.power = power; x.poseErr = Math.hypot(fixX, fixY);
                 double[] tgt, down = null; Tag3[] upTags = null;
                 boolean audUp = r.audUp(r.blue, t);
                 if (r.wall != null) tgt = r.wallTarget;
@@ -485,15 +471,15 @@ public final class TurretTrackerSim {
                 }
                 break;
             case "S19":
-                // Shooting on the move, each alliance: 4 s standing, then 90 in at 30 in/s (across the
-                // front of the opening, straight at it, or across while turning) with half a second
-                // to get up to speed and half a second to stop, then standing again.
+                // Tracking while driving, with the real hub's timing (a 30 ms loop and a camera that
+                // has a new picture for every one of them; the other runs have a 12 ms loop and a
+                // picture every 25 ms). Each alliance: 4 s standing, then 90 in at 30 in/s across the
+                // front of the opening, straight at it, or across while turning, with half a second
+                // to get up to speed and half a second to stop.
                 for (boolean blue : new boolean[]{false, true}) for (String kind : new String[]{"across", "toward", "turning"}) {
                     Run r = make(base, "S19-" + (blue ? "blue-" : "red-") + kind, e, f, seed);
-                    r.blue = blue; r.toldAudience = !blue; r.odomOnly = true; r.lead = true; r.drift = true;
+                    r.blue = blue; r.toldAudience = !blue; r.odomOnly = true; r.drift = true;
                     r.odoNoise = 0.02; // a standing robot's position still flickers
-                    // The real hub: a loop of about 30 ms and a camera that has a new picture for every
-                    // one of them (the other runs have a 12 ms loop and a picture every 25 ms).
                     r.loopMs = 30; r.frameMs = 11;
                     Cell c = cell(blue, !blue, true);
                     boolean toward = kind.equals("toward");
@@ -508,14 +494,10 @@ public final class TurretTrackerSim {
                     };
                     r.dur = 10;
                     r.eval = (rr, s, ok) -> {
-                        double still = maxAbs(s, 2, 4, x -> x.miss), move = maxAbs(s, 4.7, 7, x -> x.miss);
-                        // speeding up and braking (and the 0.2 s after each): the hard part. Measured 4 to 6.1 in over five seeds; the limit is what still goes in square-on (20 in opening, 2.8 in ball: 8.6 in either side)
-                        double change = Math.max(maxAbs(s, 4, 4.7, x -> x.miss), maxAbs(s, 7, 7.7, x -> x.miss));
-                        double after = maxAbs(s, 7.5 + SETTLE_S, 10, x -> x.miss);
-                        // standing still (before, and from 0.5 s after stopping) the aim must not be led at all
-                        double led = Math.max(maxAbs(s, 0, 4, x -> x.lead), maxAbs(s, 8, 10, x -> x.lead));
-                        ok[0] = still <= 2 && move <= 4 && change <= 7 && after <= 2 && led == 0;
-                        return fmt("miss: still=%.1f steady=%.1f speeding/braking=%.1f after=%.1f in; lead standing=%.2f", still, move, change, after, led);
+                        double still = maxAbs(s, 2, 4, x -> x.err), move = maxAbs(s, 4, 7.7, x -> x.err);
+                        double after = maxAbs(s, 7.5 + SETTLE_S, 10, x -> x.err);
+                        ok[0] = still <= SS_MAX && move <= S4_DURING_MAX && after <= SS_MAX;
+                        return fmt("pointing error: still=%.2f driving=%.2f after=%.2f deg", still, move, after);
                     };
                     L.add(r);
                 }
@@ -543,14 +525,16 @@ public final class TurretTrackerSim {
                     r.eval = (rr, s, ok) -> {
                         double before = maxAbs(s, 9, 12, x -> x.err), after = maxAbs(s, 21, 24, x -> x.err);
                         double pe = maxAbs(s, 21, 24, x -> x.poseErr), start = Math.hypot(rr.startErrX, rr.startErrY);
+                        // the camera helping the aim: right within 3 s, long before the pose has come back
+                        double early = maxAbs(s, 3, 6, x -> x.err);
                         // (the part of the error along the line of sight comes back slowly: half by now is enough)
-                        ok[0] = hidden ? Math.abs(pe - start) < 1e-9 : before <= SS_MAX && after <= SS_MAX && pe <= 0.5 * start;
+                        ok[0] = hidden ? Math.abs(pe - start) < 1e-9 : early <= SS_MAX && before <= SS_MAX && after <= SS_MAX && pe <= 0.5 * start;
                         if (button) { // untouched until the button, then right at once
                             double untouched = maxAbs(s, 0, 6.9, x -> x.poseErr - start), took = maxAbs(s, 7.5, 12, x -> x.poseErr);
                             ok[0] = untouched < 1e-9 && took <= 3.0 && before <= SS_MAX && after <= SS_MAX;
                             return fmt("pose %.1f in: untouched before the button, %.2f in after; err before move=%.2f after=%.2f", start, took, before, after);
                         }
-                        return fmt("err before move=%.2f after=%.2f pose %.1f -> %.2f in", before, after, start, pe);
+                        return fmt("err at 3-6 s=%.2f before move=%.2f after=%.2f pose %.1f -> %.2f in", early, before, after, start, pe);
                     };
                     L.add(r);
                 }
@@ -767,7 +751,6 @@ public final class TurretTrackerSim {
         for (String a : args) {
             if (a.startsWith("--seed=")) seed = Long.parseLong(a.substring(7));
             else if (a.startsWith("--lash=")) LASH_DEG = Double.parseDouble(a.substring(7));
-            else if (a.startsWith("--lead=")) LEAD = Double.parseDouble(a.substring(7));
             else if (a.startsWith("--deeper=")) TurretTracker.AIM_DEEPER_IN = Double.parseDouble(a.substring(9)); // aims off the opening on purpose
             else if (a.startsWith("--offset=")) TurretTracker.ENTRY_OFFSET_IN = Double.parseDouble(a.substring(9));
             else if (a.startsWith("--odomsign=")) TurretTracker.ODOM_SIGN = Integer.parseInt(a.substring(11)); // the team set it
@@ -784,6 +767,11 @@ public final class TurretTrackerSim {
                 String[] q = a.substring(6).split(",");
                 POD_FWD = Double.parseDouble(q[0]);
                 POD_LEFT = Double.parseDouble(q[1]);
+            }
+            else if (a.startsWith("--toldaxis=")) { // what the tracker is told the offset is (--axis is what it really is)
+                String[] q = a.substring(11).split(",");
+                TurretTracker.AXIS_FWD_IN = Double.parseDouble(q[0]);
+                TurretTracker.AXIS_LEFT_IN = Double.parseDouble(q[1]);
             }
             else if (a.startsWith("--axis=")) {
                 String[] q = a.substring(7).split(",");

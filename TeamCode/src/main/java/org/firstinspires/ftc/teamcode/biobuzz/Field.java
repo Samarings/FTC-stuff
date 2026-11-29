@@ -8,14 +8,16 @@ import com.pedropathing.geometry.Pose;
  * Field geometry in the Pedro frame (inches, origin at the red-wall/audience corner,
  * +x toward the blue wall, +y toward the far wall, heading 0 = +x, CCW positive).
  *
- * The field is 180° rotationally symmetric: blue = (144 - x, 144 - y, h + π).
+ * The field is 180° rotationally symmetric: blue = (SIZE - x, SIZE - y, h + π).
+ * SIZE is 141.5 in wall to wall: a real field, and what the Pedro visualizer and
+ * YessingAuto.FIELD_SIZE_IN use (checked against the visualizer 2026-11-28). It was 144.
  * Never mirror only one axis.
  */
 public final class Field {
     private Field() {}
 
-    public static final double SIZE_IN = 144.0;
-    public static final double CENTER_IN = 72.0;
+    public static final double SIZE_IN = 141.5;
+    public static final double CENTER_IN = SIZE_IN / 2;
     public static final double M_TO_IN = 39.3700787;
 
     /** Red pose -> the matching blue pose (and back). */

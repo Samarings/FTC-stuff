@@ -37,8 +37,11 @@ geometry.
 **"Yessing teleop" aims by odometry alone** (team decision 2026-11-28: the Limelight was not
 reliable). `MainTeleOp.USE_LIMELIGHT = false` sets `TurretTracker.ODOMETRY_ONLY`: the Pinpoint
 pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED_IN`,
-`OPENING_FROM_PIVOT_IN`), and the camera never moves the aim (simulator runs S17, S18).
-- The Limelight only re-locates (`MainTeleOp.RELOCALIZE_SEC`, `TurretTracker.poseCorrection`):
+`OPENING_FROM_PIVOT_IN`); simulator runs S17, S18, S19.
+- One field frame, the AUTO's: 141.5 in wall to wall (`YessingAuto.FIELD_SIZE_IN`, copied
+  into `TurretTracker.FIELD_SIZE_IN`), so the HIVES sit about 70.75, not 72. `Field.java`'s
+  144 is not used by the TeleOp.
+- The Limelight re-locates (`MainTeleOp.RELOCALIZE_SEC`, `TurretTracker.poseCorrection`):
   every few seconds, robot standing still and our up CELL in view, the pose's x/y moves part
   of the way to where the camera's own map puts the robot. Never heading. It uses the tags'
   camera-space positions, not MegaTag2, so the Limelight needs no field map. A missing or
@@ -49,15 +52,24 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   (`poseCorrectionNow`); dpad down held 0.5 s = the robot is square in the nearest field
   corner (x/y only, uses `RobotConstants.ROBOT_HALF_LENGTH_IN/WIDTH_IN`, refused beyond
   `CORNER_MAX_JUMP_IN`).
-- Aim correction is one angle for every position (`MainTeleOp.AIM_TRIM_RIGHT_DEG`, starts
-  6.5° left; G2 right stick moves it). `AIM_DEEPER_IN` is 0: as depth it turned the aim left
-  from the left of the opening and right from the right, which put right-side shots into the
-  side of the HIVE. Don't bring it back to fix a miss that is the same way from everywhere.
-- Shooting on the move (`MainTeleOp.SHOT_LEAD_SCALE`, `TurretTracker.LEAD_SCALE`): the aim
-  point and the reported distance are moved back by robot velocity x the ball's time in the
-  air (from `SHOT_ANGLE_DEG` and the rise to the entry point). Simulator run S19 fires balls.
+- No aim corrections by default (team, 2026-11-28: "the angle trims are actually messing it
+  up"): `AIM_TRIM_RIGHT_DEG` = 0 and `AIM_DEEPER_IN` = 0; and the team's own `AIM_TRIM_FAR_SIDE_RIGHT_DEG` = 10 (used
+  only when aiming at the CELL that is not our starting one). Otherwise only the driver's G2 right stick
+  trims, and it resets at STOP. Tried and removed that day: 9.4 in deeper, 6.5° left,
+  mirroring it at the other CELL, a separate value past our HIVE. Don't add a default
+  correction back unless asked.
+- There is no shooting-on-the-move compensation: it was added and taken out again on
+  2026-11-28 at the team's request (it was not trusted). Don't add a lead back unless asked.
+- The Limelight helps the aim (`MainTeleOp.LIMELIGHT_AIM_ASSIST`, `TurretTracker.CAMERA_AIM`):
+  while the camera has our up CELL's opening placed, the turret points at the camera's spot
+  for it; without tags it is plain odometry. Distance / RPM always come from odometry.
 - Never re-zero the pose in TeleOp: G1 RT only turns the sticks' frame (`driveForward`).
-- Nothing detects a TIP: the driver switches CELL with G2 Y.
+- Nothing detects a TIP. The CELL aimed at is the one facing the robot (audience CELL from
+  y < 72, far CELL from y > 72, `CELL_BY_SIDE_BAND_IN`); G2 Y flips it by hand.
+- `TURRET_AXIS_OFFSET_FWD_IN/LEFT_IN` are 0 and unmeasured. Values inferred from the team's
+  misses were tried twice on 2026-11-28 (5.0, then 5.5 forward) and both made the aim worse
+  on the robot. Do not infer it again: only a tape-measured value goes there. The same goes
+  for any other aim or RPM correction worked out from reports of misses.
 - The camera code is still there behind `USE_LIMELIGHT = true`; don't delete it unless asked.
 
 Tuned PIDF gains saved by the (now deleted) PIDF Tuner live in `/sdcard/FIRST/biobuzz_pidf.txt` on the Control

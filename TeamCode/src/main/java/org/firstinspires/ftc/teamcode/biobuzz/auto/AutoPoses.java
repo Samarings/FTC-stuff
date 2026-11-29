@@ -7,6 +7,7 @@ import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.geometry.Pose;
 
 import org.firstinspires.ftc.teamcode.biobuzz.CellSide;
+import org.firstinspires.ftc.teamcode.biobuzz.Field;
 
 /**
  * AUTO poses, RED side only (blue = rotate180, done by the AUTO engine). Pedro inches.
@@ -79,7 +80,7 @@ public class AutoPoses {
                 // facing +y: back against the audience wall -> center y = half-length
                 return new Pose(START_AUDIENCE_X, hl(), Math.toRadians(START_AUDIENCE_H));
             case FAR:
-                return new Pose(START_FAR_X, 144.0 - hl(), Math.toRadians(START_FAR_H));
+                return new Pose(START_FAR_X, Field.SIZE_IN - hl(), Math.toRadians(START_FAR_H));
             case GARDEN:
                 // heading ±90: the robot's side touches the red wall -> center x = half-width
                 return new Pose(hw(), START_GARDEN_INTAKE_Y + hl(), Math.toRadians(START_GARDEN_H));
@@ -139,8 +140,8 @@ public class AutoPoses {
     public static Pose[] flowerFarWall() {
         double h = headingForIntakeFacing(Math.PI / 2);
         return new Pose[]{
-                new Pose(FLOWER_FAR_WALL_X, 144.0 - FLOWER_PICKUP_STANDOFF_IN - FLOWER_APPROACH_EXTRA_IN, h),
-                new Pose(FLOWER_FAR_WALL_X, 144.0 - FLOWER_PICKUP_STANDOFF_IN, h)};
+                new Pose(FLOWER_FAR_WALL_X, Field.SIZE_IN - FLOWER_PICKUP_STANDOFF_IN - FLOWER_APPROACH_EXTRA_IN, h),
+                new Pose(FLOWER_FAR_WALL_X, Field.SIZE_IN - FLOWER_PICKUP_STANDOFF_IN, h)};
     }
 
     /** GARDEN sweep start and end, intake facing -x, driving along the audience wall. */

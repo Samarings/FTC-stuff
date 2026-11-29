@@ -21,10 +21,11 @@ import java.util.ArrayDeque;
  * off the code: which way the turret encoder counts relative to the robot's heading, and
  * which way the camera's tx runs. A wrong one makes odometry fight the camera.
  *
- * With {@link #ODOMETRY_ONLY} the camera does not aim anything: the pose handed in is the
- * robot's field pose, the openings are fixed field points, and the turret is turned to face
- * them. Camera frames, if any are given, still build the map above, and only serve to check the
- * pose now and then ({@link #poseCorrection}).
+ * With {@link #ODOMETRY_ONLY} the pose handed in is the robot's field pose, the openings are
+ * fixed field points, and the turret is turned to face them. Camera frames, if any are given,
+ * still build the map above. It is used to check the pose now and then
+ * ({@link #poseCorrection}) and, with {@link #CAMERA_AIM}, as the spot to point at while the
+ * camera has the opening in its picture. No frames: plain odometry.
  */
 public final class TurretTracker {
 
@@ -110,8 +111,8 @@ public final class TurretTracker {
      * Aim by odometry alone. The pose given to update() must then be the robot's real field pose
      * (Pedro frame: inches, origin at the red-wall / audience corner, +x toward the blue wall,
      * +y toward the far wall, heading 0 = +x), and ODOM_SIGN must be set: there is no camera to
-     * work it out from. The camera never moves the aim and never switches the CELL; frames are
-     * optional and are only used by poseCorrection().
+     * work it out from. The camera never switches the CELL; frames are optional and are used
+     * by poseCorrection() and, with CAMERA_AIM, to point at the camera's spot for the opening.
      */
     public static boolean ODOMETRY_ONLY = false;
     /**
@@ -119,7 +120,8 @@ public final class TurretTracker {
      * seconds (0 = never), each a fraction of what the camera says (GAIN across the line of
      * sight, where the camera is exact and the aim is decided; RANGE_GAIN along it, where the
      * camera's distance is its weak side: tilt, tag size), and only when
-     *  - the robot and turret have stood still for half a second,
+     *  - the robot is standing or only creeping (under RELOCALIZE_STILL_IN of travel and
+     *    RELOCALIZE_STILL_DEG of turning, robot or turret, in the last half second),
      *  - the camera has placed our up CELL's opening at least MIN_FIXES times, and is seeing it
      *    now, from no more than MAX_DIST_IN away,
      *  - the two disagree by more than MIN_IN (less is noise) and less than MAX_IN (more is a
@@ -127,35 +129,37 @@ public final class TurretTracker {
      */
     public static double RELOCALIZE_SEC = 3.0, RELOCALIZE_GAIN = 0.5, RELOCALIZE_RANGE_GAIN = 0.15;
     public static int RELOCALIZE_MIN_FIXES = 25;
-    public static double RELOCALIZE_MAX_DIST_IN = 110.0, RELOCALIZE_MIN_IN = 0.75, RELOCALIZE_MAX_IN = 24.0;
+    // Opened up on 2026-11-28 so the camera gets its say on the far half of the field too
+    // (it was 110 in away at most, 24 in of disagreement at most, 2 tags, and dead still:
+    // 1.5 in / 3 deg): one tag is enough, from anywhere on the field, while creeping.
+    public static double RELOCALIZE_MAX_DIST_IN = 170.0, RELOCALIZE_MIN_IN = 0.75, RELOCALIZE_MAX_IN = 36.0;
+    public static double RELOCALIZE_STILL_IN = 4.0, RELOCALIZE_STILL_DEG = 10.0;
+    public static int RELOCALIZE_MIN_TAGS = 1;
     /**
      * Where the HIVE is, for ODOMETRY_ONLY (manual TU10 Fig. 9-10): the red HIVE's centerline x
      * (blue = 144 - this), and how far the up CELL's opening point is from the pivot at y = 72
      * (the lip is 19.27 in out, the entry point 1.9 in back from it).
      */
     public static double HIVE_X_RED_IN = 59.25, OPENING_FROM_PIVOT_IN = 17.37;
+    /**
+     * Wall to wall, in the same inches as the pose. The numbers above are the manual's, on its
+     * nominal 144 in field with the HIVES about the centre at 72; a pose measured from the real
+     * walls (the AUTO's are, on 141.5 in) has the centre at half of THIS, and the HIVES move
+     * with it. 144 = the manual's field as it stands.
+     */
+    public static double FIELD_SIZE_IN = 144.0;
 
     /**
-     * Shooting on the move. A ball leaves with the robot's own speed added to it, so it lands
-     * (robot speed x time in the air) further along the robot's travel than where the turret
-     * pointed. So the turret points at the opening moved back by that much, and the distance
-     * reported (which sets the RPM) is the distance to that spot. 1 = as calculated, 0 = off;
-     * in between or above to trim it on the field: shots landing on the side the robot is
-     * driving TOWARD need more, on the side it came from need less.
-     * Time in the air comes from the arc that scores from that distance: the ball leaves
-     * SHOT_ANGLE_DEG above level and has to be SHOT_RISE_IN higher when it gets there.
+     * ODOMETRY_ONLY, the camera helping the aim: while the camera has our up CELL's opening
+     * placed (the same conditions as for re-locating, and within RELOCALIZE_MAX_IN of where
+     * odometry puts it), the turret points at the camera's spot, not odometry's. It comes in
+     * over CAMERA_AIM_IN_S when the tags appear and goes back to plain odometry over
+     * CAMERA_AIM_OUT_S once they are gone (the spot is remembered meanwhile). No tags, or a
+     * camera that sees nothing: plain odometry, as before. The distance (RPM) always comes
+     * from odometry: the camera's range is its weak side.
      */
-    public static double LEAD_SCALE = 0.0;
-    public static double SHOT_ANGLE_DEG = 55.0, SHOT_RISE_IN = 40.8;
-    /** The robot's speed is taken over this long: short enough to follow it, long enough to be smooth. */
-    public static double LEAD_WINDOW_S = 0.10;
-    /**
-     * Slower than LEAD_MIN_IN_S the robot counts as standing still and nothing is led at all:
-     * the aim is exactly what it was before shooting on the move existed, whatever odometry's
-     * jitter or SHOOT/HOLD's small corrections are doing. The lead then comes in gradually up to
-     * LEAD_FULL_IN_S, so the turret does not jump as the robot sets off or stops.
-     */
-    public static double LEAD_MIN_IN_S = 2.0, LEAD_FULL_IN_S = 6.0;
+    public static boolean CAMERA_AIM = true;
+    public static double CAMERA_AIM_IN_S = 0.3, CAMERA_AIM_OUT_S = 3.0;
 
     // ------------------------------------------------------------------ inputs
 
@@ -313,7 +317,9 @@ public final class TurretTracker {
     private double scanTarget = 0, parkX, parkY, parkH;
     private int scanDir = 0, scanTurns = 0;
 
-    private double distanceIn = Double.NaN, shotAngleDeg = Double.NaN, leadIn = 0;
+    private double distanceIn = Double.NaN, shotAngleDeg = Double.NaN;
+    /** 0..1: how much of the aim is the camera's spot (ODOMETRY_ONLY with CAMERA_AIM). */
+    private double camWeight = 0, camShiftIn = 0;
     private String state = "MANUAL";
     private double fixedDeg = Double.NaN;
 
@@ -376,20 +382,10 @@ public final class TurretTracker {
     public int getFirstTag() { return blue ? (audience ? 38 : 42) : (audience ? 34 : 30); }
     public double getDistanceIn() { return distanceIn; }
     public double getShotAngleDeg() { return shotAngleDeg; }
-    /** How far the aim is being led for the robot's own motion, inches (0 standing still). */
-    public double getLeadIn() { return leadIn; }
+    /** How far the camera is moving the aim point from where odometry puts it, inches (0 = plain odometry). */
+    public double getCameraAimIn() { return camShiftIn; }
     /** How fast the turret's target is moving, deg/s: what the KV feedforward works from. */
     public double getTargetRateDegS() { return targetRate; }
-
-    /**
-     * Seconds a ball is in the air to an opening distanceIn away along the floor, on the arc
-     * that scores from there (it falls the difference between a straight line and the rise).
-     */
-    public static double flightTime(double distanceIn) {
-        if (!(SHOT_ANGLE_DEG > 0 && SHOT_ANGLE_DEG < 90)) return 0;
-        double drop = distanceIn * Math.tan(Math.toRadians(SHOT_ANGLE_DEG)) - SHOT_RISE_IN;
-        return Math.sqrt(2.0 * Math.max(drop, 2.0) / 386.09);
-    }
     public double getVisionErrorDeg() { return visionErrorDeg; }
     public double getCenterXIn() { return centerXIn; }
     public int getTagCount() { return tagCount; }
@@ -424,9 +420,9 @@ public final class TurretTracker {
     public int getAimDirection() { return aim; }
 
     /** The opening of CELL c (0 audience, 1 far) on the field, for ODOMETRY_ONLY. */
-    private double openingX() { return blue ? 144.0 - HIVE_X_RED_IN : HIVE_X_RED_IN; }
+    private double openingX() { return (blue ? 144.0 - HIVE_X_RED_IN : HIVE_X_RED_IN) + 0.5 * (FIELD_SIZE_IN - 144.0); }
 
-    private static double openingY(int c) { return 72.0 + (c == 0 ? -OPENING_FROM_PIVOT_IN : OPENING_FROM_PIVOT_IN); }
+    private static double openingY(int c) { return 0.5 * FIELD_SIZE_IN + (c == 0 ? -OPENING_FROM_PIVOT_IN : OPENING_FROM_PIVOT_IN); }
 
     /**
      * ODOMETRY_ONLY with camera frames coming in: the camera's occasional word on where the robot
@@ -466,21 +462,33 @@ public final class TurretTracker {
         odoRef = null;
     }
 
-    private double[] correction(double now, boolean force) {
+    /**
+     * ODOMETRY_ONLY: does the camera have our up CELL's opening placed right now? Then
+     * {ex, ey}: where the opening is on the field minus where the camera's map has it (so the
+     * camera's spot is the field's opening minus this). Else null, and relocWhy says why.
+     */
+    private double[] cameraSees(double now) {
         int c = cell();
         if (!ODOMETRY_ONLY) return null;
         if (!frameFresh) { relocWhy = "no camera frames"; return null; }
         // Our own tags at the up CELL's height, or the down CELL's tags behind an up CELL too
         // close to see (processFrame only places it that way when the other CELL is down).
-        boolean own = tagCount >= 2 && now - lastSeen[c] < TAG_FRESH_S
+        boolean own = tagCount >= RELOCALIZE_MIN_TAGS && now - lastSeen[c] < TAG_FRESH_S
                 && Math.abs(tagHeight[c] - TAG_HEIGHT_UP_IN) < 5.0;
         boolean viaOther = tagCount == 0 && now - derivedSeen < TAG_FRESH_S;
         if (!own && !viaOther) {
-            relocWhy = tagCount >= 2 ? "tags at the wrong height for an up CELL (TIP? G2 Y)" : "our up CELL not in view";
+            relocWhy = tagCount >= RELOCALIZE_MIN_TAGS ? "tags at the wrong height for an up CELL (TIP? G2 Y)" : "our up CELL not in view";
             return null;
         }
         if (!finite(px[c]) || !finite(py[c]) || fixes[c] < RELOCALIZE_MIN_FIXES) { relocWhy = "still looking"; return null; }
-        double ex = openingX() - px[c], ey = openingY(c) - py[c], off = Math.hypot(ex, ey);
+        return new double[]{openingX() - px[c], openingY(c) - py[c]};
+    }
+
+    private double[] correction(double now, boolean force) {
+        int c = cell();
+        double[] seen = cameraSees(now);
+        if (seen == null) return null;
+        double ex = seen[0], ey = seen[1], off = Math.hypot(ex, ey);
         Sample is = history.peekLast();
         if (is == null) return null;
         double dx = ex, dy = ey; // the driver's button: all of it
@@ -489,8 +497,9 @@ public final class TurretTracker {
             if (now < relocNotBefore) return null;
             if (!(distanceIn < RELOCALIZE_MAX_DIST_IN)) { relocWhy = "too far away"; return null; }
             Sample was = interpolated(now - 0.5);
-            if (was == null || is.t - was.t < 0.4 || Math.hypot(is.x - was.x, is.y - was.y) > 1.5
-                    || Math.abs(wrapRad(is.h - was.h)) > Math.toRadians(3.0) || Math.abs(is.turret - was.turret) > 3.0) {
+            if (was == null || is.t - was.t < 0.4 || Math.hypot(is.x - was.x, is.y - was.y) > RELOCALIZE_STILL_IN
+                    || Math.abs(wrapRad(is.h - was.h)) > Math.toRadians(RELOCALIZE_STILL_DEG)
+                    || Math.abs(is.turret - was.turret) > RELOCALIZE_STILL_DEG) {
                 relocWhy = "waiting for the robot to stand still";
                 return null;
             }
@@ -567,6 +576,7 @@ public final class TurretTracker {
         // The CELL moved when the HIVE tipped: let fresh frames re-settle it quickly.
         soften();
         relocNotBefore = (Double.isNaN(lastS) ? 0 : lastS) + 3.0; // the HIVE is still swinging
+        camWeight = 0; // what was remembered for this CELL was seen with it down
         evidenceCell = -1;
         lostSince = Double.NaN;
         tracking = false;
@@ -1493,8 +1503,8 @@ public final class TurretTracker {
         }
 
         // Distance and direction to the opening, in every mode: the remembered one, or with
-        // ODOMETRY_ONLY its place on the field (px, py are then only the camera's map, for
-        // poseCorrection, and the camera's frame-by-frame word is not followed).
+        // ODOMETRY_ONLY its place on the field (px, py are then the camera's map, used by
+        // poseCorrection and CAMERA_AIM; the camera's frame-by-frame word is not followed).
         if (ODOMETRY_ONLY) {
             aimBias = 0;
             distBias = 0;
@@ -1505,30 +1515,22 @@ public final class TurretTracker {
         if (have) {
             double[] axis = axisXY(poseX, poseY, headingRad);
             double dx = aimX - axis[0], dy = aimY - axis[1];
-            // Where to shoot (sx, sy): the opening, moved back by what the robot's own speed
-            // will carry the ball while it is in the air. See LEAD_SCALE.
+            distanceIn = Math.hypot(dx, dy);
+            // The camera helping (see CAMERA_AIM): point at its spot for the opening.
             double sx = dx, sy = dy;
-            leadIn = 0;
-            Sample was = LEAD_SCALE > 0 ? interpolated(now - LEAD_WINDOW_S) : null;
-            // (only over the whole window: over the first few loops after START the same jitter
-            // in the position would read as several in/s)
-            if (was != null && now - was.t > 0.9 * LEAD_WINDOW_S) {
-                double[] from = axisXY(was.x, was.y, was.h);
-                double vx = (axis[0] - from[0]) / (now - was.t), vy = (axis[1] - from[1]) / (now - was.t);
-                double speed = Math.hypot(vx, vy);
-                double moving = clip((speed - LEAD_MIN_IN_S) / Math.max(0.1, LEAD_FULL_IN_S - LEAD_MIN_IN_S), 0.0, 1.0);
-                // (Carrying the speed forward by how fast it is changing was tried for speeding up
-                // and braking: no better at 0.05 s ahead, worse beyond. Simulator run S19.)
-                if (moving > 0 && speed < 150.0) { // (faster is a pose jump, not driving)
-                    for (int i = 0; i < 5; i++) { // the time in the air is for the spot aimed at (2 rounds were 1 in out driving at the HIVE)
-                        double air = LEAD_SCALE * moving * flightTime(Math.hypot(sx, sy));
-                        sx = dx - vx * air;
-                        sy = dy - vy * air;
-                    }
-                    leadIn = Math.hypot(sx - dx, sy - dy);
+            camShiftIn = 0;
+            if (ODOMETRY_ONLY) {
+                double[] seen = CAMERA_AIM ? cameraSees(now) : null;
+                boolean believed = seen != null && Math.hypot(seen[0], seen[1]) <= RELOCALIZE_MAX_IN;
+                camWeight = !CAMERA_AIM || !finite(px[c]) || !finite(py[c]) ? 0.0
+                        : clip(camWeight + (believed ? dt / Math.max(0.02, CAMERA_AIM_IN_S) : -dt / Math.max(0.02, CAMERA_AIM_OUT_S)), 0.0, 1.0);
+                if (camWeight > 0) {
+                    double mx = camWeight * (px[c] - aimX), my = camWeight * (py[c] - aimY);
+                    sx += mx;
+                    sy += my;
+                    camShiftIn = Math.hypot(mx, my);
                 }
             }
-            distanceIn = Math.hypot(sx, sy);
             desired = aimDeg(sx, sy, headingRad, c);
             // The camera's correction belongs to where the robot stood and faced when it was
             // seen; let go of it as the robot drives or turns away from there.
@@ -1577,7 +1579,7 @@ public final class TurretTracker {
             targetDeg = chooseEquivalent(angle, desired, previous, tracking);
             // How fast the aim point moves from the robot's own motion. A jump (first lock,
             // flip, CELL switch) is not motion, and neither is a camera frame nudging the point.
-            // (With ODOMETRY_ONLY a frame cannot nudge the aim, so every loop counts. Skipping
+            // (With ODOMETRY_ONLY a single frame does not nudge the aim, so every loop counts. Skipping
             // frame loops there left the rate at 0 whenever the camera had a new picture for
             // each loop, as it does on the real hub: no feedforward, and the turret trailed
             // several degrees behind while the robot drove.)
@@ -1586,7 +1588,7 @@ public final class TurretTracker {
             else if (ODOMETRY_ONLY || !frameThisLoop) targetRate += 0.3 * (step / dt - targetRate);
             tracking = true;
             scanning = false;
-            state = ODOMETRY_ONLY ? "ODOMETRY"
+            state = ODOMETRY_ONLY ? (camWeight > 0.5 ? "ODOMETRY + LIMELIGHT" : "ODOMETRY")
                     : !tagsFresh ? String.format("ODOM HOLD %.1fs", now - lastSeen[c])
                     : tagCount > 0 ? "VISION LOCK " + tagCount + " TAG(S)"
                     : "VISION LOCK (other CELL's tags)";
