@@ -462,6 +462,9 @@ public final class TurretTracker {
         odoRef = null;
     }
 
+    /** No automatic camera correction before this time (a wall just set the pose exactly). The button still works. */
+    public void relocalizeNotBefore(double t) { relocNotBefore = Math.max(relocNotBefore, t); }
+
     /**
      * ODOMETRY_ONLY: does the camera have our up CELL's opening placed right now? Then
      * {ex, ey}: where the opening is on the field minus where the camera's map has it (so the
@@ -533,6 +536,9 @@ public final class TurretTracker {
 
     /** Turret on the aim point, from tags seen within the last 2 s. */
     public boolean isAimed(double now, double angleDeg) {
+        // (not with the turret cut out on a fault, nor on an angle that is not a number: NaN
+        // compares false with everything and used to slip through as "aimed")
+        if (faulted || !finite(angleDeg)) return false;
         if (!auto || !tracking || !signsTrusted() || Math.abs(targetDeg - angleDeg) >= 1.5) return false;
         if (ODOMETRY_ONLY) return true;
         if (now - lastSeen[cell()] >= 2.0) return false;

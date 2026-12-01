@@ -112,125 +112,133 @@ btn-ps: 800, 520
 <text x="64.7" y="163.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L2</text>
 <text x="99.3" y="153.0" font-size="20" font-weight="bold" fill="#111">Shovel down / up</text>
 <text x="99.3" y="176.0" font-size="15" fill="#333">press to toggle</text>
-<rect x="30" y="200.7" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#2E7D32" stroke-width="2.5"/>
-<rect x="42" y="216.7" width="39.5" height="32" rx="8" fill="#2E7D32"/>
-<text x="61.7" y="239.2" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L1</text>
-<text x="93.5" y="228.7" font-size="20" font-weight="bold" fill="#111">Raise shovel 5°</text>
-<text x="93.5" y="251.7" font-size="15" fill="#333">only while the shovel is down</text>
-<rect x="30" y="276.4" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="42" y="289.4" width="92.0" height="32" rx="8" fill="#9E9E9E"/>
-<text x="88.0" y="311.9" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CREATE</text>
-<text x="146.0" y="310.4" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="30" y="346.1" width="380" height="104" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
-<rect x="42" y="382.1" width="107.5" height="32" rx="8" fill="#EF6C00"/>
-<text x="95.8" y="404.6" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D-PAD UP</text>
-<text x="161.5" y="374.1" font-size="20" font-weight="bold" fill="#111">Re-locate from</text>
-<text x="161.5" y="396.1" font-size="20" font-weight="bold" fill="#111">Limelight</text>
-<text x="161.5" y="419.1" font-size="15" fill="#333">tap; controller rumbles when it</text>
-<text x="161.5" y="437.1" font-size="15" fill="#333">takes</text>
-<rect x="30" y="461.9" width="380" height="86" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
-<rect x="42" y="488.9" width="128.9" height="32" rx="8" fill="#1565C0"/>
-<text x="106.5" y="511.4" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D-PAD ◀ ▶</text>
-<text x="182.9" y="489.9" font-size="20" font-weight="bold" fill="#111">Turn</text>
-<text x="182.9" y="511.9" font-size="20" font-weight="bold" fill="#111">sensitivity − / +</text>
-<text x="182.9" y="534.9" font-size="15" fill="#333">left = less, right = more</text>
-<rect x="30" y="559.6" width="380" height="82" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
-<rect x="42" y="584.6" width="135.7" height="32" rx="8" fill="#EF6C00"/>
-<text x="109.9" y="607.1" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D-PAD DOWN</text>
-<text x="189.7" y="587.6" font-size="20" font-weight="bold" fill="#111">Re-locate in a corner</text>
-<text x="189.7" y="610.6" font-size="15" fill="#333">hold 0.5 s with the robot</text>
-<text x="189.7" y="628.6" font-size="15" fill="#333">square in a field corner</text>
-<rect x="30" y="653.3" width="380" height="82" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
-<rect x="42" y="678.3" width="132.8" height="32" rx="8" fill="#1565C0"/>
-<text x="108.4" y="700.8" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">LEFT STICK</text>
-<text x="186.8" y="681.3" font-size="20" font-weight="bold" fill="#111">Drive</text>
-<text x="186.8" y="704.3" font-size="15" fill="#333">forward = away from our</text>
-<text x="186.8" y="722.3" font-size="15" fill="#333">alliance wall</text>
-<rect x="30" y="747.0" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="42" y="760.0" width="165.9" height="32" rx="8" fill="#9E9E9E"/>
-<text x="124.9" y="782.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L3 (press stick)</text>
-<text x="219.9" y="781.0" font-size="20" font-weight="normal" fill="#777">not used</text>
+<rect x="30" y="199.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#2E7D32" stroke-width="2.5"/>
+<rect x="42" y="215.0" width="39.5" height="32" rx="8" fill="#2E7D32"/>
+<text x="61.8" y="237.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L1</text>
+<text x="93.5" y="227.0" font-size="20" font-weight="bold" fill="#111">Raise shovel 5°</text>
+<text x="93.5" y="250.0" font-size="15" fill="#333">only while the shovel is down</text>
+<rect x="30" y="273.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
+<rect x="42" y="289.0" width="92.0" height="32" rx="8" fill="#1565C0"/>
+<text x="88.0" y="311.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CREATE</text>
+<text x="146.0" y="301.0" font-size="20" font-weight="bold" fill="#111">Turn sensitivity −</text>
+<text x="146.0" y="324.0" font-size="15" fill="#333">tap = turn slower</text>
+<rect x="30" y="347.0" width="380" height="104" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
+<rect x="42" y="383.0" width="107.5" height="32" rx="8" fill="#EF6C00"/>
+<text x="95.8" y="405.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D-PAD UP</text>
+<text x="161.5" y="375.0" font-size="20" font-weight="bold" fill="#111">Re-locate at the wall</text>
+<text x="161.5" y="397.0" font-size="20" font-weight="bold" fill="#111">opposite us</text>
+<text x="161.5" y="420.0" font-size="15" fill="#333">tap with the robot square</text>
+<text x="161.5" y="438.0" font-size="15" fill="#333">against that wall</text>
+<rect x="30" y="461.0" width="380" height="104" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
+<rect x="42" y="497.0" width="128.9" height="32" rx="8" fill="#EF6C00"/>
+<text x="106.5" y="519.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D-PAD ◀ ▶</text>
+<text x="182.9" y="489.0" font-size="20" font-weight="bold" fill="#111">Re-locate at the left /</text>
+<text x="182.9" y="511.0" font-size="20" font-weight="bold" fill="#111">right wall</text>
+<text x="182.9" y="534.0" font-size="15" fill="#333">as the driver sees the field; tap</text>
+<text x="182.9" y="552.0" font-size="15" fill="#333">with the robot square against it</text>
+<rect x="30" y="575.0" width="380" height="104" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
+<rect x="42" y="611.0" width="135.7" height="32" rx="8" fill="#EF6C00"/>
+<text x="109.8" y="633.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D-PAD DOWN</text>
+<text x="189.7" y="603.0" font-size="20" font-weight="bold" fill="#111">Re-locate at our own</text>
+<text x="189.7" y="625.0" font-size="20" font-weight="bold" fill="#111">wall</text>
+<text x="189.7" y="648.0" font-size="15" fill="#333">tap with the robot square</text>
+<text x="189.7" y="666.0" font-size="15" fill="#333">against it</text>
+<rect x="30" y="689.0" width="380" height="82" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
+<rect x="42" y="714.0" width="132.8" height="32" rx="8" fill="#1565C0"/>
+<text x="108.4" y="736.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">LEFT STICK</text>
+<text x="186.8" y="717.0" font-size="20" font-weight="bold" fill="#111">Drive</text>
+<text x="186.8" y="740.0" font-size="15" fill="#333">forward = away from our</text>
+<text x="186.8" y="758.0" font-size="15" fill="#333">alliance wall</text>
+<rect x="30" y="781.0" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="42" y="794.0" width="165.9" height="32" rx="8" fill="#9E9E9E"/>
+<text x="125.0" y="816.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L3 (press stick)</text>
+<text x="219.9" y="815.0" font-size="20" font-weight="normal" fill="#777">not used</text>
 <rect x="1190" y="125.0" width="380" height="82" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
 <rect x="1202" y="150.0" width="45.3" height="32" rx="8" fill="#1565C0"/>
 <text x="1224.7" y="172.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R2</text>
 <text x="1259.3" y="153.0" font-size="20" font-weight="bold" fill="#111">Forward = robot's facing</text>
-<text x="1259.3" y="176.0" font-size="15" fill="#333">tap: stick-forward becomes the way the</text>
-<text x="1259.3" y="194.0" font-size="15" fill="#333">robot faces now</text>
-<rect x="1190" y="216.5" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="1202" y="229.5" width="39.5" height="32" rx="8" fill="#9E9E9E"/>
-<text x="1221.7" y="252.0" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R1</text>
-<text x="1253.5" y="250.5" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="1190" y="284.0" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="1202" y="297.0" width="103.6" height="32" rx="8" fill="#9E9E9E"/>
-<text x="1253.8" y="319.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">OPTIONS</text>
-<text x="1317.6" y="318.0" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="1190" y="351.5" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
-<rect x="1202" y="367.5" width="140.6" height="32" rx="8" fill="#1565C0"/>
-<text x="1272.3" y="390.0" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">TRIANGLE △</text>
-<text x="1354.6" y="379.5" font-size="20" font-weight="bold" fill="#111">Slow mode on / off</text>
-<text x="1354.6" y="402.5" font-size="15" fill="#333">press to toggle</text>
-<rect x="1190" y="425.0" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="1202" y="438.0" width="117.3" height="32" rx="8" fill="#9E9E9E"/>
-<text x="1260.6" y="460.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CIRCLE ○</text>
-<text x="1331.3" y="459.0" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="1190" y="492.5" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="1202" y="505.5" width="117.3" height="32" rx="8" fill="#9E9E9E"/>
-<text x="1260.6" y="528.0" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">SQUARE □</text>
-<text x="1331.3" y="526.5" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="1190" y="560.0" width="380" height="104" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
-<rect x="1202" y="596.0" width="105.6" height="32" rx="8" fill="#1565C0"/>
-<text x="1254.8" y="618.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CROSS ✕</text>
-<text x="1319.6" y="588.0" font-size="20" font-weight="bold" fill="#111">HOLD: lock position to</text>
-<text x="1319.6" y="610.0" font-size="20" font-weight="bold" fill="#111">shoot</text>
-<text x="1319.6" y="633.0" font-size="15" fill="#333">robot brakes and holds its spot</text>
-<text x="1319.6" y="651.0" font-size="15" fill="#333">while held</text>
-<rect x="1190" y="673.5" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
-<rect x="1202" y="689.5" width="144.5" height="32" rx="8" fill="#1565C0"/>
-<text x="1274.2" y="712.0" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">RIGHT STICK</text>
-<text x="1358.5" y="701.5" font-size="20" font-weight="bold" fill="#111">Turn</text>
-<text x="1358.5" y="724.5" font-size="15" fill="#333">left / right</text>
-<rect x="1190" y="747.0" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="1202" y="760.0" width="165.9" height="32" rx="8" fill="#9E9E9E"/>
-<text x="1284.9" y="782.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R3 (press stick)</text>
-<text x="1379.9" y="781.0" font-size="20" font-weight="normal" fill="#777">not used</text>
+<text x="1259.3" y="176.0" font-size="15" fill="#333">tap: stick-forward becomes the way the robot</text>
+<text x="1259.3" y="194.0" font-size="15" fill="#333">faces now</text>
+<rect x="1190" y="217.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
+<rect x="1202" y="233.0" width="39.5" height="32" rx="8" fill="#EF6C00"/>
+<text x="1221.8" y="255.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R1</text>
+<text x="1253.5" y="245.0" font-size="20" font-weight="bold" fill="#111">Re-locate from Limelight</text>
+<text x="1253.5" y="268.0" font-size="15" fill="#333">tap; controller rumbles when it takes</text>
+<rect x="1190" y="291.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
+<rect x="1202" y="307.0" width="103.6" height="32" rx="8" fill="#1565C0"/>
+<text x="1253.8" y="329.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">OPTIONS</text>
+<text x="1317.6" y="319.0" font-size="20" font-weight="bold" fill="#111">Turn sensitivity +</text>
+<text x="1317.6" y="342.0" font-size="15" fill="#333">tap = turn faster</text>
+<rect x="1190" y="365.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
+<rect x="1202" y="381.0" width="140.6" height="32" rx="8" fill="#1565C0"/>
+<text x="1272.3" y="403.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">TRIANGLE △</text>
+<text x="1354.6" y="393.0" font-size="20" font-weight="bold" fill="#111">Slow mode on / off</text>
+<text x="1354.6" y="416.0" font-size="15" fill="#333">press to toggle</text>
+<rect x="1190" y="439.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#6A1B9A" stroke-width="2.5"/>
+<rect x="1202" y="455.0" width="117.3" height="32" rx="8" fill="#6A1B9A"/>
+<text x="1260.7" y="477.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CIRCLE ○</text>
+<text x="1331.3" y="467.0" font-size="20" font-weight="bold" fill="#111">Aim trim right 0.5°</text>
+<text x="1331.3" y="490.0" font-size="15" fill="#333">per tap</text>
+<rect x="1190" y="513.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#6A1B9A" stroke-width="2.5"/>
+<rect x="1202" y="529.0" width="117.3" height="32" rx="8" fill="#6A1B9A"/>
+<text x="1260.7" y="551.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">SQUARE □</text>
+<text x="1331.3" y="541.0" font-size="20" font-weight="bold" fill="#111">Aim trim left 0.5°</text>
+<text x="1331.3" y="564.0" font-size="15" fill="#333">per tap</text>
+<rect x="1190" y="587.0" width="380" height="104" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
+<rect x="1202" y="623.0" width="105.6" height="32" rx="8" fill="#1565C0"/>
+<text x="1254.8" y="645.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CROSS ✕</text>
+<text x="1319.6" y="615.0" font-size="20" font-weight="bold" fill="#111">HOLD: lock position to</text>
+<text x="1319.6" y="637.0" font-size="20" font-weight="bold" fill="#111">shoot</text>
+<text x="1319.6" y="660.0" font-size="15" fill="#333">robot brakes and holds its spot while</text>
+<text x="1319.6" y="678.0" font-size="15" fill="#333">held</text>
+<rect x="1190" y="701.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
+<rect x="1202" y="717.0" width="144.5" height="32" rx="8" fill="#1565C0"/>
+<text x="1274.2" y="739.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">RIGHT STICK</text>
+<text x="1358.5" y="729.0" font-size="20" font-weight="bold" fill="#111">Turn</text>
+<text x="1358.5" y="752.0" font-size="15" fill="#333">left / right</text>
+<rect x="1190" y="775.0" width="380" height="58" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1202" y="788.0" width="165.9" height="32" rx="8" fill="#9E9E9E"/>
+<text x="1285.0" y="810.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R3 (press stick)</text>
+<text x="1379.9" y="809.0" font-size="20" font-weight="normal" fill="#777">not used</text>
 <polyline points="410,157.0 440,157.0 600,267" fill="none" stroke="#2E7D32" stroke-width="2.5"/>
-<polyline points="410,232.7 440,232.7 600,308" fill="none" stroke="#2E7D32" stroke-width="2.5"/>
-<polyline points="410,305.4 440,305.4 658,362" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<polyline points="410,398.1 440,398.1 560,417" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
-<polyline points="410,504.9 440,504.9 527,450" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="410,600.6 440,600.6 560,483" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
-<polyline points="410,694.3 440,694.3 720,575" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="410,776.0 440,776.0 690,600" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<polyline points="410,231.0 440,231.0 600,308" fill="none" stroke="#2E7D32" stroke-width="2.5"/>
+<polyline points="410,305.0 440,305.0 658,362" fill="none" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="410,399.0 440,399.0 560,417" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
+<polyline points="410,513.0 440,513.0 527,450" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
+<line x1="527" y1="450" x2="593" y2="450" stroke="#EF6C00" stroke-width="2.5"/>
+<polyline points="410,627.0 440,627.0 560,483" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
+<polyline points="410,730.0 440,730.0 720,575" fill="none" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="410,810.0 440,810.0 690,600" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
 <polyline points="1190,166.0 1160,166.0 1000,267" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="1190,245.5 1160,245.5 1000,308" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<polyline points="1190,313.0 1160,313.0 942,362" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<polyline points="1190,383.5 1160,383.5 1040,414" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="1190,454.0 1160,454.0 1076,450" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<polyline points="1190,521.5 1160,521.5 1004,450" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<polyline points="1190,612.0 1160,612.0 1040,486" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="1190,705.5 1160,705.5 880,575" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="1190,776.0 1160,776.0 910,600" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<line x1="527" y1="450" x2="593" y2="450" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="1190,249.0 1160,249.0 1000,308" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
+<polyline points="1190,323.0 1160,323.0 942,362" fill="none" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="1190,397.0 1160,397.0 1040,414" fill="none" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="1190,471.0 1160,471.0 1076,450" fill="none" stroke="#6A1B9A" stroke-width="2.5"/>
+<polyline points="1190,545.0 1160,545.0 1004,450" fill="none" stroke="#6A1B9A" stroke-width="2.5"/>
+<polyline points="1190,639.0 1160,639.0 1040,486" fill="none" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="1190,733.0 1160,733.0 880,575" fill="none" stroke="#1565C0" stroke-width="2.5"/>
+<polyline points="1190,804.0 1160,804.0 910,600" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
 <circle cx="600" cy="267" r="6" fill="#2E7D32" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="600" cy="308" r="6" fill="#2E7D32" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="658" cy="362" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="658" cy="362" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="560" cy="417" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="527" cy="450" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="527" cy="450" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="593" cy="450" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="560" cy="483" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="720" cy="575" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="690" cy="600" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="1000" cy="267" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="1000" cy="308" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="942" cy="362" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="1000" cy="308" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="942" cy="362" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="1040" cy="414" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="1076" cy="450" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="1004" cy="450" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="1076" cy="450" r="6" fill="#6A1B9A" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="1004" cy="450" r="6" fill="#6A1B9A" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="1040" cy="486" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="880" cy="575" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="910" cy="600" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="593" cy="450" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
-<rect x="30" y="900" width="1540" height="75" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
-<text x="50" y="931" font-size="17" font-weight="bold">Before START (INIT only):</text>
-<text x="50" y="959" font-size="17">SQUARE □ = BLUE alliance   ·   CIRCLE ○ = RED alliance   ·   D-PAD UP / DOWN = audience / opposite CELL is up   ·   L1 = robot was moved by hand (forget the AUTO's pose)</text>
+<rect x="30" y="885" width="1540" height="95" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
+<text x="50" y="914" font-size="17" font-weight="bold">Before START (INIT only):</text>
+<text x="50" y="940" font-size="17">SQUARE □ = BLUE alliance   ·   CIRCLE ○ = RED alliance   ·   L1 = robot was moved by hand (forget the AUTO's pose)</text>
+<text x="50" y="966" font-size="15" fill="#333">Wall re-locate sets only x (red / blue walls) or only y (audience / far walls): use two walls to fix both.</text>
 </g>
 </svg>

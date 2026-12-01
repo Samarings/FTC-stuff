@@ -7,6 +7,7 @@ import com.pedropathing.geometry.BezierLine;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.PathBuilder;
 import com.pedropathing.paths.PathChain;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -15,32 +16,42 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.biobuzz.teleop.MainTeleOp;
 import org.firstinspires.ftc.teamcode.biobuzz.Alliance;
 import org.firstinspires.ftc.teamcode.biobuzz.PoseStorage;
+import org.firstinspires.ftc.teamcode.biobuzz.teleop.MainTeleOp;
 import org.firstinspires.ftc.teamcode.biobuzz.teleop.TurretTracker;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /**
- * Preload volley, FLOWER pick-up, second volley, park.
+ * Preload volley, first FLOWER, second volley, second FLOWER, third volley, park.
+ * REBUILT FROM SCRATCH on 2026-11-30 at the team's request: the same points, arcs and L
+ * shapes and the same step-by-step route logic, with the shooting rewritten around the
+ * TeleOp's own code (the version before had fixed RPMs and switches, and its RPM was not trusted).
  *
  * <ol>
- *   <li>At the start pose: turret 15 deg clockwise, flywheel to 2350 RPM (the TeleOp's PIDF).
- *       Once up to speed: stoppers open, intake + feeder full for 3 s (TeleOp's G2 A).</li>
- *   <li>Straight ahead until level with the FLOWER, spin, straight in: shovel deployed, intake + feeder running.</li>
- *   <li>Wait at the FLOWER, still intaking, for {@link #FLOWER_SEC}.</li>
- *   <li>Arc to the shooting pose. On arrival: turret 15 deg counter-clockwise, raise the shovel
- *       and shoot the same way.</li>
- *   <li>Second FLOWER (far wall): across to a run-up point, turning to face the wall on the way, ram it the
- *       same way; intake there (no shooting); back to the shooting pose for another volley,
- *       shot like the second. The shovel stays down until the robot has parked.</li>
- *   <li>Arc to the park pose (shovel raised once parked), turret back to 0 so TeleOp starts from its home.</li>
+ *   <li>At the start pose: volley of the pre-load.</li>
+ *   <li>First FLOWER, an L: straight ahead until level with it, spin, straight in at full
+ *       power. Wait {@link #FLOWER_SEC} there, intaking.</li>
+ *   <li>Straight back out of the FLOWER, then an arc to the shooting pose. Second volley.</li>
+ *   <li>Second FLOWER (far wall): straight forward away from the wall, a U-turn on the spot,
+ *       then across and straight into it. Wait {@link #FLOWER_2_SEC}, the shovel bobbing.</li>
+ *   <li>An arc back to the shooting pose. Third volley (tap fire).</li>
+ *   <li>An arc to the park pose, backing into the wall; turret back to 0 for the TeleOp.</li>
  * </ol>
  *
- * Poses are written for RED and turned 180 deg for BLUE (INIT: gamepad 1 X = BLUE, B = RED).
- * THE POSES BELOW ARE PLACEHOLDERS: fill them in, then set {@link #POSES_SET} to true. Until
- * then this OpMode will not drive (it only says so on the driver screen).
+ * SHOOTING IS "YESSING TELEOP"'S, NOT A COPY WITH ITS OWN NUMBERS:
+ * <ul>
+ *   <li>RPM: {@link #teleopRpm}, the TeleOp's own lines, from the odometry distance to the
+ *       opening. No fixed RPMs and nothing added.</li>
+ *   <li>Aim: the same {@link TurretTracker}, given the same settings the TeleOp gives it
+ *       ({@link #configureTracker}), aiming by odometry alone. No Limelight.</li>
+ *   <li>Flywheel loop: {@link #updateShooter}, MainTeleOp.updateShooter line for line, with
+ *       the hubs read the same way (bulk caching, see init).</li>
+ *   <li>Volley: stoppers open, then feeder + intake, as the TeleOp's Cross (third: Circle).</li>
+ * </ul>
+ * After each volley the driver screen keeps what the wheel was asked for and what it did.
  *
+ * Poses are written for RED and turned 180 deg for BLUE (INIT: gamepad 1 X = BLUE, B = RED).
  * Servo positions, motor directions, flywheel and turret gains all come from
  * {@link MainTeleOp}, so tuning them there tunes this too.
  */
@@ -48,63 +59,46 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 @Autonomous(name = "Yessing auto", group = "BIOBUZZ", preselectTeleOp = "Yessing teleop")
 public class YessingAuto extends OpMode {
 
-    // ------------------------------------------------------------------ PLUG IN: poses (RED)
+    // ------------------------------------------------------------------ poses (RED)
     // Pedro field inches, origin at the red-wall / audience corner, +x toward the blue wall,
     // +y toward the far wall; heading in degrees, 0 = facing +x, counter-clockwise positive.
     // G402: in AUTO the robot must stay on its own half (red: x < 72).
-    /** Set to true once every pose below is real. */
+    // Every position is where the robot's centre of ROTATION is (the point the Pinpoint
+    // tracks: 6.75 in from the back face, 11.25 from the front), measured by the team with the
+    // pose finder on 2026-11-30, after the pod offsets were corrected on 2026-11-29.
+    /** false = this OpMode shoots where it stands but does not drive. */
     public static boolean POSES_SET = true;
 
-    // HEADINGS: every heading below was first entered 180 deg out (the robot drove the route
-    // backwards). What fixes them is the two shots: the turret's 0 is the robot's front, so
-    //   start (31.5, 8): the HIVE is up-field at about 60-67 deg; "turret 15 deg clockwise" of a
-    //     robot facing the far wall (90) points at 75 deg. Facing the audience wall it would
-    //     shoot at the wall.
-    //   shoot (14.7, 133): the HIVE is at about -50 deg; "turret 15 deg counter-clockwise" of a
-    //     robot facing the audience wall (-90) points at -75 deg. Facing the far wall it would
-    //     shoot at the wall.
-    // FLOWER 180 (front to the red wall) and PARK 0 are the team's, set 2026-11-20.
-    public static double START_X = 31.5, START_Y = 8, START_HEADING_DEG = 90;
-    /**
-     * The FLOWER pick-up pose. The robot drives straight ahead from the start until it is level
-     * with it (start x, this y), spins to this heading, then drives straight in.
-     */
-    public static double FLOWER_X = 8.3, FLOWER_Y = 54, FLOWER_HEADING_DEG = 180;
-    /** Full power on the last leg into the FLOWER (no slowing for the end), to knock the POLLEN out. */
+    /** Start = first volley: back on the audience wall, facing the far wall. Also the TeleOp's start. */
+    public static double START_X = 31.3, START_Y = 6.75, START_HEADING_DEG = 90;
+    /** First FLOWER (red wall): straight ahead from the start until level with it, spin to this heading, straight in. */
+    public static double FLOWER_X = 15.2, FLOWER_Y = 45.6, FLOWER_HEADING_DEG = 180;
+    /** Full power on the last leg into a FLOWER (no slowing for the end), to knock the POLLEN out. */
     public static boolean FLOWER_FULL_SPEED = true;
     /**
      * The last leg aims this far PAST the FLOWER pose, so the robot is still at full power when
-     * it makes contact instead of easing off to stop on the pose. It stops when it hits. 0 = stop on the pose.
+     * it makes contact. It stops when it hits. (6 was not enough for the second FLOWER: the end
+     * point was still inside the field and the robot stopped there without touching it.)
      */
-    // (was 6: for the second FLOWER that end point, y = 132, is still inside the field, so with
-    // odometry a little off the robot got there and stopped without touching the FLOWER. 12 puts
-    // it past the wall for both FLOWERS: the robot keeps driving until something stops it.)
     public static double FLOWER_RAM_PAST_IN = 12;
     /**
-     * Coming to a stop only counts as having hit a FLOWER within this distance of its pose.
-     * (A robot held up at the start of the run was taken to have arrived: it skipped the second
-     * FLOWER, 2026-11-21.)
+     * Coming to a stop only counts as having hit a FLOWER within this distance of its pose
+     * (a robot held up at the start of the run was once taken to have arrived) ...
      */
     public static double RAM_NEAR_IN = 14;
     /** ... or once it has driven this far on the run in (for when odometry has drifted). */
     public static double RAM_MIN_RUN_IN = 10;
     /**
      * Leaving the first FLOWER the robot first backs straight out this far, shovel still square
-     * to it. (It used to set off sideways along the wall, turning at once, with the shovel still
-     * inside the FLOWER: that jammed it, 2026-11-21.)
+     * to it. (Setting off sideways with the shovel inside the FLOWER jammed it, 2026-11-21.)
      */
     public static double FLOWER_BACK_OUT_IN = 8;
-    /** The second shooting pose, and the point the arc from the FLOWER bends toward. */
-    public static double SHOOT_X = 14.7, SHOOT_Y = 136.2, SHOOT_HEADING_DEG = -90;
-    // (was 7: that bent the path to 10 in from the red wall while the robot turns, corners in the wall)
+    /** The shooting pose for volleys two and three, facing the audience wall ... */
+    public static double SHOOT_X = 32.3, SHOOT_Y = 130.8, SHOOT_HEADING_DEG = -90;
+    /** ... and the point the arc from the first FLOWER bends toward. */
     public static double TO_SHOOT_CONTROL_X = 14, TO_SHOOT_CONTROL_Y = 100;
-    // (x was 5: an 8 in half-width robot cannot get its center closer than 8.5 in to the wall, and at
-    // 8.5 a corner still clips the wall while it turns from 90 to 0 on the way in. 10 clears it and
-    // still leaves the robot partly inside the LOADING ZONE, x 0-11.7.)
-    // (x was 7 and it still stopped about 6 in short: now 1. It backs in until the wall stops it.)
-    // (x was 9: it did not always back all the way in. 7 is past where the wall stops the robot
-    // (center 8 in out), so it backs in until it touches. This pose is not moved off the wall.)
-    public static double PARK_X = 2.1, PARK_Y = 109.9, PARK_HEADING_DEG = 0;
+    /** Park: backed against the red wall (this pose is not moved off the wall: it backs in until it touches). */
+    public static double PARK_X = 6.2, PARK_Y = 114.1, PARK_HEADING_DEG = 0;
     /** The point the arc from the shooting pose to the park pose bends toward. */
     public static double TO_PARK_CONTROL_X = 20, TO_PARK_CONTROL_Y = 118;
     /**
@@ -112,73 +106,81 @@ public class YessingAuto extends OpMode {
      * the far wall, so the robot (shovel down) has room to turn round on the way.
      */
     public static double BACK_TO_SHOOT_CONTROL_X = 29.5, BACK_TO_SHOOT_CONTROL_Y = 105;
-
     /**
-     * The second FLOWER, on the far wall: x and heading from the team (44.3, facing 91); y is the
-     * robot's front on the wall. From the second shot the robot drives straight to the run-up
-     * point (this x, FLOWER_2_RUNUP_Y), turning to this heading on the way, then rams straight in.
+     * Second FLOWER, on the far wall. From the shooting pose the robot drives straight FORWARD
+     * (away from the far wall, no turning: the wall and this FLOWER are right behind it there)
+     * to y = FLOWER_2_RUNUP_Y, makes a U-turn on the spot to this heading, then runs at the
+     * FLOWER in one curve: across to this x and straight in. (91, not 90, so the U-turn goes
+     * round by the red wall and the lowered shovel never points at the HIVE frame.)
      */
-    public static double FLOWER_2_X = 46.2, FLOWER_2_Y = 126, FLOWER_2_HEADING_DEG = 91;
+    public static double FLOWER_2_X = 45.8, FLOWER_2_Y = 125.8, FLOWER_2_HEADING_DEG = 91;
     /**
-     * Where the run at the second FLOWER starts. Further from the wall = a longer run and a
-     * harder hit, but the HIVE frame's foot is at about (46, 90): at 105 the robot's back clears
-     * it by about 7 in. The lowered shovel does NOT clear it, so it must never face the HIVE here.
-     * (A single curve without the stop was tried 2026-11-21: its turning point was 12 in from
-     * the FLOWER, the robot all but stopped there, and it never reached the FLOWER.)
+     * Where the U-turn is made and the run at the second FLOWER starts. The HIVE frame starts
+     * at x = 46 and reaches y = 90.25; the U-turn is in the shooting pose's lane, clear of it,
+     * and on the run in the robot's back (6.75 in behind the tracked point) clears the frame's
+     * foot by 8 in at 105. Do not go below 100.
      */
     public static double FLOWER_2_RUNUP_Y = 105;
 
     // ------------------------------------------------------------------ field and robot size
-    /** Wall to wall, inches: what the Pedro visualizer uses (a real field is about 141.5, not 144). */
+    /** Wall to wall, inches (a real field: 141.5, not 144). The TeleOp and the tracker use this one. */
     public static double FIELD_SIZE_IN = 141.5;
-    /** Center of the robot to its front / to its side, inches (start pose y = 8 against the wall). */
+    /** Used only to keep a pose off the walls (see reachable). */
     public static double ROBOT_HALF_LENGTH_IN = 8.0, ROBOT_HALF_WIDTH_IN = 8.0;
-    /**
-     * A pose that would put part of the robot in a wall is moved in until this much is clear.
-     * Driving at a spot it cannot reach, the robot just pushes on the wall until the timeout.
-     */
+    /** A pose that would put part of the robot in a wall is moved in until this much is clear. */
     public static double WALL_CLEARANCE_IN = 0.5;
 
-    // ------------------------------------------------------------------ tunables
-    /** First volley (start pose) and second volley (2350 went over the HIVE from the second pose). */
-    public static double SHOOT_RPM = 2375, SHOOT_2_RPM = 2400; // (25 lower, 2026-11-28) (1400 / 1425 were tried 2026-11-21: far too slow, the volleys failed)
-    /** Turret pre-aim at the start pose (clockwise) and at the second shooting pose (counter-clockwise). */
-    public static double START_TURRET_CW_DEG = 25, SHOOT_TURRET_CCW_DEG = 27;
-    /** How long the stoppers stay open with intake + feeder at full for each volley. */
-    public static double SHOOT_SEC = 1.5;
+    // ------------------------------------------------------------------ timing
+    /** How long the feeder + intake run for each volley, after the stoppers have opened (team, 2026-11-30: 2 s, all three). */
+    public static double SHOOT_SEC = 2.0;
     /**
-     * Tap shooting, third volley only (the last one, back at the shooting pose): the feeder runs
-     * this long, then rests this long, and so on, so the flywheel gets back up to speed between
-     * balls. (Stoppers stay open and the intake keeps running.) Rest of 0 = feed without stopping.
+     * First volley only: once the wheel is up to speed it is given this much longer before the
+     * stoppers open (team, 2026-11-30). It has only just been started from rest.
+     */
+    public static double FIRST_VOLLEY_SPIN_EXTRA_SEC = 1.0;
+    /**
+     * Tap fire: the feeder runs this long, then rests this long, and so on, so the flywheel
+     * gets back up to speed between balls. Used by the third volley here and by the TeleOp's
+     * G2 Circle. Rest of 0 = feed without stopping.
      */
     public static double TAP_ON_SEC = 0.1, TAP_OFF_SEC = 0.1;
-    /** The third volley lasts this much longer than the others. */
-    public static double SHOOT_3_EXTRA_SEC = 0.5;
-    /** How long to sit at the first FLOWER intaking after the hit. */
-    public static double FLOWER_SEC = 2.25;
-    /** For the first FLOWER only, the shovel is held this many degrees higher than at the second. */
-    public static double FLOWER_1_SHOVEL_UP_DEG = 2;
-    /** How long to sit at the second FLOWER intaking after the hit. No shooting there. */
+    /** The third volley lasts this much longer than the others (was 0.5 until every volley became 2 s). */
+    public static double SHOOT_3_EXTRA_SEC = 0;
+    /** How long to sit at the first / second FLOWER intaking after the hit (team, 2026-11-30: 0.5, then 1.5 the same day). */
+    public static double FLOWER_SEC = 1.5, FLOWER_2_SEC = 1.5;
     /**
-     * The intake runs at the FLOWERS (and on the run in to them) and during the volleys. On a
-     * drive it keeps going only this long after setting off: left running with balls on board it
-     * tosses the bottom one out upwards. The feeder is not affected.
-     */
-    public static double INTAKE_AFTER_MOVING_SEC = 0.9;
-    public static double FLOWER_2_SEC = 1.7;
-    /**
-     * While it sits there the shovel bobs: up by this many degrees (about a centimeter at the
-     * tip), down again, each for the stroke time, for the shake time in all. 0 degrees = no bobbing.
+     * Second FLOWER only: while it sits there the shovel bobs, up by this many degrees and down
+     * again, each for the stroke time, for the shake time in all; then it stays down.
+     * 0 degrees = no bobbing. (Taken out and brought back on 2026-11-30, both at the team's request.)
      */
     public static double SHOVEL_SHAKE_DEG = 5, SHOVEL_SHAKE_STROKE_SEC = 0.12, SHOVEL_SHAKE_SEC = 1.0;
+    /** For the first FLOWER only, the shovel is held this many degrees higher than at the second. */
+    public static double FLOWER_1_SHOVEL_UP_DEG = 2;
+    /**
+     * On a drive the intake keeps going only this long after setting off: left running with
+     * balls on board it tosses the bottom one out upwards. The feeder is not affected.
+     */
+    public static double INTAKE_AFTER_MOVING_SEC = 0.9;
+    /** Keep intake + feeder running on the way back from the first FLOWER (stoppers closed). */
+    public static boolean INTAKE_ON_RETURN = true;
     /** A spin is finished within this many degrees: the run that follows straightens it out. */
     public static double TURN_TOLERANCE_DEG = 4.0;
-    /** Keep intake + feeder running on the way back from the FLOWER (stoppers closed). */
-    public static boolean INTAKE_ON_RETURN = true;
-    /** "Up to speed": within this many RPM, and the turret within this many degrees. */
+    /** "Ready to shoot": the wheel within this many RPM of what was asked, the turret within this many degrees. */
     public static double RPM_TOLERANCE = 60, TURRET_TOLERANCE_DEG = 2.0;
-    /** Give up waiting and carry on after this long (seconds): spin-up + aim, and each drive. */
+    /** Give up waiting and carry on after this long (seconds): the first volley's spin-up + aim, and each drive. */
     public static double READY_TIMEOUT_SEC = 3.0, DRIVE_TIMEOUT_SEC = 7.0;
+    /**
+     * No pauses between motions (team, 2026-11-30: "it pauses way too much").
+     * A drive counts as finished this close to its end point (and facing the right way): the
+     * next motion starts without waiting for the robot to settle exactly on the point.
+     */
+    public static double ARRIVE_IN = 2.0;
+    /**
+     * Volleys two and three: the wheel and turret were set for the shooting pose on the way,
+     * so the volley starts as soon as the robot has stopped with both in tolerance, and after
+     * this long at the latest. (It used to need them steady for a moment, up to READY_TIMEOUT_SEC.)
+     */
+    public static double ARRIVED_READY_TIMEOUT_SEC = 0.75;
 
     private enum Step { AIM_1, SHOOT_1, TO_FLOWER, TURN_FLOWER, INTO_FLOWER, AT_FLOWER, TO_SHOOT, AIM_2, SHOOT_2,
         TO_FLOWER_2, TURN_FLOWER_2, INTO_FLOWER_2, AT_FLOWER_2, TO_SHOOT_3, AIM_3, SHOOT_3, TO_PARK, DONE }
@@ -192,17 +194,34 @@ public class YessingAuto extends OpMode {
 
     private boolean blue = false;
     private Step step = Step.AIM_1;
-    private double stepStart = 0, lastSec = 0, readySince = Double.NaN, stillSince = Double.NaN;
+    private double stepStart = 0, lastSec = 0, readySince = Double.NaN, readyAt = Double.NaN, stillSince = Double.NaN;
     private double stepX = 0, stepY = 0; // where the robot was when the step began
-    private Pose start, flower, shoot, flower2, park;
+    private Pose start, flower, shoot, flower2, park, corner, uTurn;
+    private Pose driveTarget; // where the drive in progress ends; null = no early finish (turns, the FLOWER runs, park)
     private PathChain toFlower, intoFlower, toShoot, toFlower2, intoFlower2, backToShoot, toPark;
+    /** Notes on poses that had to be moved off a wall, for the driver screen. */
+    private final StringBuilder moved = new StringBuilder();
 
-    // flywheel loop state (the same loop as MainTeleOp.updateShooter)
+    // ---- shooting: what is being aimed at
+    private boolean shooterOn = false;   // the flywheel runs from START until the last volley is done
+    private boolean firstCell = true;    // the first volley's CELL (red: audience, blue: far), or the other one
+    private boolean following = false;   // true: the turret follows the opening and the RPM the real distance
+    private double plannedDistIn = Double.NaN; // not following: the distance from the pose it is driving to
+
+    // ---- flywheel loop state (MainTeleOp.updateShooter)
     private double shooterTarget = 0, shooterMeasured = 0, shooterPower = 0;
     private double shooterIntegral = 0, lastShooterError = 0, kickUntil = -1;
 
+    // ---- what each volley did, kept on the driver screen
+    private final double[] askedRpm = {Double.NaN, Double.NaN, Double.NaN}, rpmAtFeed = {Double.NaN, Double.NaN, Double.NaN},
+            lowestRpm = {Double.NaN, Double.NaN, Double.NaN}, volleyDistIn = {Double.NaN, Double.NaN, Double.NaN};
+
+    // ================================================================== INIT
+
     @Override
     public void init() {
+        // As the TeleOp: one read per hub per loop for the encoders, not one per call.
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         follower = Constants.createFollower(hardwareMap);
         shooter = hardwareMap.get(DcMotorEx.class, MainTeleOp.SHOOTER_NAME);
         feeder = hardwareMap.get(DcMotor.class, MainTeleOp.FEEDER_NAME);
@@ -231,7 +250,7 @@ public class YessingAuto extends OpMode {
         turretZeroTicks = turret.getCurrentPosition();
         turretSign = MainTeleOp.TURRET_ENCODER_SIGN >= 0 ? 1 : -1;
 
-        // Same starting positions as the TeleOp's INIT: shovel raised, stoppers closed.
+        // Same starting positions as the TeleOp's INIT: shovel raised, stoppers closed. Nothing moves (G304.H).
         setShovel(0.0);
         setStoppersOpen(false);
         shooter.setPower(0);
@@ -247,14 +266,18 @@ public class YessingAuto extends OpMode {
         if (gamepad1.x) blue = true;
         if (gamepad1.b) blue = false;
         telemetry.addData("Alliance", blue ? "BLUE" : "RED");
-        if (!POSES_SET) telemetry.addLine("POSES NOT SET: this AUTO will not drive. Fill them in, then POSES_SET = true.");
-        else if (Math.max(Math.max(START_X, FLOWER_X), Math.max(SHOOT_X, PARK_X)) > 72)
+        // Before START: the RPM each volley will ask for, worked out exactly as it will be in the run.
+        double d1 = toOpening(forAlliance(START_X, START_Y, START_HEADING_DEG), true)[1];
+        double d2 = toOpening(forAlliance(SHOOT_X, SHOOT_Y, SHOOT_HEADING_DEG), false)[1];
+        telemetry.addData("AUTO RPM (the TeleOp's)", "volley 1: %.0f at %.1f in   volleys 2, 3: %.0f at %.1f in",
+                teleopRpm(d1), d1, teleopRpm(d2), d2);
+        if (!POSES_SET) telemetry.addLine("POSES_SET is false: this AUTO will not drive.");
+        else if (Math.max(Math.max(START_X, FLOWER_X), Math.max(Math.max(SHOOT_X, PARK_X), FLOWER_2_X)) > 72)
             telemetry.addLine("WARNING: a RED pose has x > 72 (other half of the field, G402)");
         telemetry.update();
     }
 
-    /** Notes on poses that had to be moved off a wall, for the driver screen. */
-    private final StringBuilder moved = new StringBuilder();
+    // ================================================================== poses and paths
 
     /** A pose on our alliance's side: red as written, blue turned 180 deg about the field center. */
     private Pose forAlliance(double x, double y, double headingDeg) {
@@ -273,75 +296,193 @@ public class YessingAuto extends OpMode {
         return forAlliance(fx, fy, headingDeg);
     }
 
+    /** A pose's x / y as it would be written for red. */
+    private double redX(Pose p) { return blue ? FIELD_SIZE_IN - p.getX() : p.getX(); }
+    private double redY(Pose p) { return blue ? FIELD_SIZE_IN - p.getY() : p.getY(); }
+
+    private void buildPaths() {
+        double ram = FLOWER_FULL_SPEED ? FLOWER_RAM_PAST_IN : 0;
+
+        // ---- first FLOWER, an L: straight ahead until level with it, (spin,) straight in.
+        corner = forAlliance(START_X, redY(flower), START_HEADING_DEG);
+        toFlower = follower.pathBuilder()
+                .addPath(new BezierLine(start, corner))
+                .setConstantHeadingInterpolation(start.getHeading())
+                .build();
+        double legX = redX(flower) - START_X; // which way the run in goes along x (red)
+        Pose ramEnd = forAlliance(redX(flower) + Math.signum(legX) * ram, redY(flower), FLOWER_HEADING_DEG);
+        PathBuilder in = follower.pathBuilder()
+                .addPath(new BezierLine(corner, ramEnd))
+                .setConstantHeadingInterpolation(flower.getHeading());
+        if (FLOWER_FULL_SPEED) in.setNoDeceleration();
+        intoFlower = in.build();
+
+        // ---- to the shooting pose: straight back out of the FLOWER, then an arc, turning on the way.
+        Pose backOut = forAlliance(redX(flower) - Math.signum(legX) * FLOWER_BACK_OUT_IN, redY(flower), FLOWER_HEADING_DEG);
+        toShoot = follower.pathBuilder()
+                .addPath(new BezierLine(flower, backOut))
+                .setConstantHeadingInterpolation(flower.getHeading())
+                .addPath(new BezierCurve(backOut, forAlliance(TO_SHOOT_CONTROL_X, TO_SHOOT_CONTROL_Y, 0), shoot))
+                .setLinearHeadingInterpolation(flower.getHeading(), shoot.getHeading())
+                .build();
+
+        // ---- second FLOWER: forward down the shooting pose's lane, (U-turn,) one curve across and in.
+        uTurn = forAlliance(redX(shoot), FLOWER_2_RUNUP_Y, SHOOT_HEADING_DEG);
+        toFlower2 = follower.pathBuilder()
+                .addPath(new BezierLine(shoot, uTurn))
+                .setConstantHeadingInterpolation(shoot.getHeading())
+                .build();
+        Pose ramEnd2 = forAlliance(redX(flower2), redY(flower2) + Math.signum(redY(flower2) - FLOWER_2_RUNUP_Y) * ram, FLOWER_2_HEADING_DEG);
+        PathBuilder in2 = follower.pathBuilder()
+                .addPath(new BezierCurve(uTurn, forAlliance(redX(flower2), FLOWER_2_RUNUP_Y, 0), ramEnd2))
+                .setConstantHeadingInterpolation(flower2.getHeading());
+        if (FLOWER_FULL_SPEED) in2.setNoDeceleration();
+        intoFlower2 = in2.build();
+
+        // ---- back to the shooting pose: an arc away from the far wall, turning round on the way.
+        backToShoot = follower.pathBuilder()
+                .addPath(new BezierCurve(flower2, forAlliance(BACK_TO_SHOOT_CONTROL_X, BACK_TO_SHOOT_CONTROL_Y, 0), shoot))
+                .setLinearHeadingInterpolation(flower2.getHeading(), shoot.getHeading())
+                .build();
+
+        // ---- park: an arc, turned before the wall is in a corner's reach.
+        toPark = follower.pathBuilder()
+                .addPath(new BezierCurve(shoot, forAlliance(TO_PARK_CONTROL_X, TO_PARK_CONTROL_Y, 0), park))
+                .setLinearHeadingInterpolation(shoot.getHeading(), park.getHeading(), 0.8)
+                .build();
+    }
+
+    // ================================================================== START
+
     @Override
     public void start() {
         moved.setLength(0);
         start = forAlliance(START_X, START_Y, START_HEADING_DEG); // where the robot really is: never moved
         flower = reachable("FLOWER", FLOWER_X, FLOWER_Y, FLOWER_HEADING_DEG);
-        double flowerRedX = blue ? FIELD_SIZE_IN - flower.getX() : flower.getX();
-        double flowerRedY = blue ? FIELD_SIZE_IN - flower.getY() : flower.getY();
         shoot = reachable("SHOOT", SHOOT_X, SHOOT_Y, SHOOT_HEADING_DEG);
-        park = forAlliance(PARK_X, PARK_Y, PARK_HEADING_DEG); // meant to end against the wall
         flower2 = reachable("FLOWER 2", FLOWER_2_X, FLOWER_2_Y, FLOWER_2_HEADING_DEG);
-        Pose bendToShoot = forAlliance(TO_SHOOT_CONTROL_X, TO_SHOOT_CONTROL_Y, 0);
+        park = forAlliance(PARK_X, PARK_Y, PARK_HEADING_DEG); // meant to end against the wall
         follower.setStartingPose(start);
-        if (POSES_SET) {
-            // Straight ahead until level with the FLOWER, spin there, then straight in.
-            Pose corner = forAlliance(START_X, flowerRedY, START_HEADING_DEG);
-            toFlower = follower.pathBuilder()
-                    .addPath(new BezierLine(start, corner))
-                    .setConstantHeadingInterpolation(start.getHeading())
-                    .build();
-            double legX = flowerRedX - START_X, ram = FLOWER_FULL_SPEED ? FLOWER_RAM_PAST_IN : 0;
-            Pose ramEnd = forAlliance(flowerRedX + Math.signum(legX) * ram, flowerRedY, FLOWER_HEADING_DEG);
-            PathBuilder in = follower.pathBuilder()
-                    .addPath(new BezierLine(corner, ramEnd))
-                    .setConstantHeadingInterpolation(flower.getHeading());
-            if (FLOWER_FULL_SPEED) in.setNoDeceleration();
-            intoFlower = in.build();
-            Pose backOut = forAlliance(flowerRedX - Math.signum(legX) * FLOWER_BACK_OUT_IN, flowerRedY, FLOWER_HEADING_DEG);
-            toShoot = follower.pathBuilder()
-                    .addPath(new BezierLine(flower, backOut))
-                    .setConstantHeadingInterpolation(flower.getHeading())
-                    .addPath(new BezierCurve(backOut, bendToShoot, shoot))
-                    .setLinearHeadingInterpolation(flower.getHeading(), shoot.getHeading())
-                    .build();
-            // Second FLOWER: across to the run-up point, turning on the way, then straight in.
-            // (It used to arrive still facing the audience and spin there: the lowered shovel
-            // pointed at the HIVE frame and hit it, 2026-11-21. Now the shovel arrives facing the wall.)
-            double f2X = blue ? FIELD_SIZE_IN - flower2.getX() : flower2.getX();
-            double f2Y = blue ? FIELD_SIZE_IN - flower2.getY() : flower2.getY();
-            Pose corner2 = forAlliance(f2X, FLOWER_2_RUNUP_Y, SHOOT_HEADING_DEG);
-            toFlower2 = follower.pathBuilder()
-                    .addPath(new BezierLine(shoot, corner2))
-                    .setLinearHeadingInterpolation(shoot.getHeading(), flower2.getHeading(), 0.8) // turned before it is near the HIVE
-                    .build();
-            Pose ramEnd2 = forAlliance(f2X, f2Y + Math.signum(f2Y - FLOWER_2_RUNUP_Y) * ram, FLOWER_2_HEADING_DEG);
-            PathBuilder in2 = follower.pathBuilder()
-                    .addPath(new BezierLine(corner2, ramEnd2))
-                    .setConstantHeadingInterpolation(flower2.getHeading());
-            if (FLOWER_FULL_SPEED) in2.setNoDeceleration();
-            intoFlower2 = in2.build();
-            backToShoot = follower.pathBuilder()
-                    .addPath(new BezierCurve(flower2, forAlliance(BACK_TO_SHOOT_CONTROL_X, BACK_TO_SHOOT_CONTROL_Y, 0), shoot))
-                    .setLinearHeadingInterpolation(flower2.getHeading(), shoot.getHeading())
-                    .build();
-            toPark = follower.pathBuilder()
-                    .addPath(new BezierCurve(shoot, forAlliance(TO_PARK_CONTROL_X, TO_PARK_CONTROL_Y, 0), park))
-                    .setLinearHeadingInterpolation(shoot.getHeading(), park.getHeading(), 0.8) // turned before the wall is in a corner's reach
-                    .build();
-        }
-        // Turret gains and limits from the TeleOp.
+        if (POSES_SET) buildPaths();
+        configureTracker();
+        turretControl.setAuto(true);
+        shooterOn = true;
+        lastSec = getRuntime();
+        enter(Step.AIM_1);
+    }
+
+    // ================================================================== shooting, the TeleOp's way
+
+    /**
+     * Everything "Yessing teleop" gives the tracker each loop (MainTeleOp's turret update), for
+     * aiming by odometry alone: no Limelight, so no re-locating and no camera aim.
+     */
+    private void configureTracker() {
+        TurretTracker.ODOMETRY_ONLY = true;
+        TurretTracker.RELOCALIZE_SEC = 0;
+        TurretTracker.CAMERA_AIM = false;
+        TurretTracker.FIELD_SIZE_IN = FIELD_SIZE_IN;
+        TurretTracker.AIM_DIRECTION = MainTeleOp.AUTO_AIM_DIRECTION;
+        // the tracker's trim is in the camera picture's sense; the TeleOp's is in the driver's
+        TurretTracker.AIM_TRIM_DEG = turretControl.getOdomSign() * turretControl.getAimDirection() * MainTeleOp.AIM_TRIM_RIGHT_DEG;
+        TurretTracker.ODOM_SIGN = MainTeleOp.TURRET_ODOM_SIGN;
+        TurretTracker.AUTO_SIGNS = MainTeleOp.AUTO_SIGNS;
+        TurretTracker.ODO_FIX_FWD = MainTeleOp.ODOMETRY_FIX_FWD;
+        TurretTracker.ODO_FIX_SIDE = MainTeleOp.ODOMETRY_FIX_SIDE;
         TurretTracker.KP = MainTeleOp.TURRET_P;
         TurretTracker.KI = MainTeleOp.TURRET_I;
         TurretTracker.KD = MainTeleOp.TURRET_D;
         TurretTracker.KF = MainTeleOp.TURRET_F;
+        TurretTracker.KV = MainTeleOp.TURRET_KV;
         TurretTracker.STALL_BOOST_PER_SEC = MainTeleOp.TURRET_STALL_BOOST_PER_SEC;
         TurretTracker.STALL_BOOST_MAX = MainTeleOp.TURRET_STALL_BOOST_MAX;
-        turretControl.setAuto(true);
-        lastSec = getRuntime();
-        enter(Step.AIM_1);
+        TurretTracker.AXIS_FWD_IN = MainTeleOp.TURRET_AXIS_OFFSET_FWD_IN;
+        TurretTracker.AXIS_LEFT_IN = MainTeleOp.TURRET_AXIS_OFFSET_LEFT_IN;
+        TurretTracker.AIM_DEEPER_IN = MainTeleOp.AIM_DEEPER_IN;
     }
+
+    /**
+     * The flywheel RPM "Yessing teleop" asks for at this distance to the opening: its own
+     * lines (MainTeleOp.loop, AUTO RPM), with nothing added and nothing fixed.
+     */
+    private static double teleopRpm(double distanceIn) {
+        double dist = distanceIn + MainTeleOp.DISTANCE_TRIM_IN;
+        double rpm = Double.isFinite(dist) && dist > 0 ? MainTeleOp.calculateAutoRpm(dist) : MainTeleOp.RPM_REFERENCE;
+        if (!Double.isFinite(rpm)) rpm = MainTeleOp.RPM_REFERENCE;
+        return Range.clip(rpm, 0, MainTeleOp.SHOOTER_MAX_RPM);
+    }
+
+    /** MainTeleOp.updateShooter, line for line (the TeleOp's idle is off here: the wheel is on or stopped). */
+    private void updateShooter(double now, double dt) {
+        double ticksPerSec = shooter.getVelocity(); // read once: a second read is a second trip to the hub
+        shooterMeasured = ticksPerSec * 60.0 / MainTeleOp.SHOOTER_TICKS_PER_REV;
+        if (shooterOn && shooterTarget > 0) {
+            if (kickUntil < 0) {
+                kickUntil = now + MainTeleOp.SHOOTER_KICK_SEC;
+                shooterIntegral = 0;
+                lastShooterError = 0;
+            }
+            double ticksTarget = shooterTarget * MainTeleOp.SHOOTER_TICKS_PER_REV / 60.0;
+            double err = ticksTarget - ticksPerSec;
+            if (now < kickUntil) shooterPower = 1.0;
+            else {
+                double p = MainTeleOp.SHOOTER_F * ticksTarget + MainTeleOp.SHOOTER_P * err
+                        + MainTeleOp.SHOOTER_D * (err - lastShooterError) / dt;
+                shooterIntegral = Range.clip(shooterIntegral + err * dt, -5000, 5000);
+                shooterPower = Range.clip(p + MainTeleOp.SHOOTER_I * shooterIntegral, 0, 1);
+            }
+            lastShooterError = err;
+            // No speed reading (dead encoder, or a ball holding the wheel): no blind full-power
+            // loop, but not off either: feedforward alone runs the wheel near the target until
+            // the reading returns. (Off never came back, in the TeleOp and in this AUTO.)
+            if (now >= kickUntil && shooterPower > 0.6 && shooterMeasured < 150)
+                shooterPower = Range.clip(MainTeleOp.SHOOTER_F * ticksTarget, 0, 1);
+        } else {
+            kickUntil = -1;
+            shooterIntegral = 0;
+            lastShooterError = 0;
+            shooterPower = 0;
+        }
+        shooter.setPower(shooterPower);
+    }
+
+    /** Encoder degrees for "this many degrees counter-clockwise, seen from above": the tracker's own sign rule. */
+    private double turretCcw(double ccwDeg) {
+        int ccwIsPositive = MainTeleOp.TURRET_ODOM_SIGN != 0 ? MainTeleOp.TURRET_ODOM_SIGN : MainTeleOp.AUTO_AIM_DIRECTION;
+        return (ccwIsPositive >= 0 ? 1 : -1) * ccwDeg;
+    }
+
+    /**
+     * From the turret pivot of a robot at this pose to the opening of the first volley's CELL
+     * (red: audience, blue: far) or the other one: {turret angle, degrees counter-clockwise
+     * from the robot's front; distance, inches}. The tracker's own geometry (HIVE_X_RED_IN and
+     * OPENING_FROM_PIVOT_IN on this field), so both give the same numbers standing on the pose.
+     */
+    private double[] toOpening(Pose from, boolean first) {
+        Pose to = forAlliance(TurretTracker.HIVE_X_RED_IN + 0.5 * (FIELD_SIZE_IN - 144.0),
+                0.5 * FIELD_SIZE_IN + (first ? -1 : 1) * TurretTracker.OPENING_FROM_PIVOT_IN, 0);
+        double h = from.getHeading(), back = MainTeleOp.TURRET_AXIS_OFFSET_FWD_IN;
+        double dx = to.getX() - (from.getX() + back * Math.cos(h)), dy = to.getY() - (from.getY() + back * Math.sin(h));
+        double rad = Math.atan2(dy, dx) - h;
+        return new double[]{Math.toDegrees(Math.atan2(Math.sin(rad), Math.cos(rad))), Math.hypot(dx, dy)};
+    }
+
+    /**
+     * Aim for a volley from this pose. There already (follow = true): the turret follows the
+     * opening by odometry and the RPM follows the real distance, exactly as in the TeleOp.
+     * On the way there: the turret is held at the angle that pose will need and the wheel at
+     * its RPM, so both are ready on arrival.
+     */
+    private void aim(boolean first, Pose from, boolean follow) {
+        firstCell = first;
+        following = follow;
+        double[] to = toOpening(from, first);
+        plannedDistIn = to[1];
+        turretControl.selectCluster(blue, first != blue);
+        turretControl.holdAngle(follow ? Double.NaN : turretCcw(to[0]));
+    }
+
+    // ================================================================== the steps
 
     private static boolean intakeOn(Step s, double inStep) {
         switch (s) {
@@ -361,34 +502,28 @@ public class YessingAuto extends OpMode {
         return Math.abs(off) < TURN_TOLERANCE_DEG;
     }
 
-    /** Encoder degrees for "this many degrees counter-clockwise, seen from above". */
-    private double turretCcw(double ccwDeg) {
-        // Which way the encoder counts is the same question the TeleOp settles: TURRET_ODOM_SIGN
-        // if it has been set, else what an upright camera implies (AUTO_AIM_DIRECTION).
-        // If the turret pre-aims the wrong way, set MainTeleOp.TURRET_ODOM_SIGN (+1 or -1).
-        int ccwIsPositive = MainTeleOp.TURRET_ODOM_SIGN != 0 ? MainTeleOp.TURRET_ODOM_SIGN : MainTeleOp.AUTO_AIM_DIRECTION;
-        return (ccwIsPositive >= 0 ? 1 : -1) * ccwDeg;
-    }
-
     private void enter(Step next) {
         step = next;
         stepStart = getRuntime();
         stepX = follower.getPose().getX();
         stepY = follower.getPose().getY();
         readySince = Double.NaN;
+        readyAt = Double.NaN;
         stillSince = Double.NaN;
+        driveTarget = next == Step.TO_FLOWER ? corner : next == Step.TO_SHOOT || next == Step.TO_SHOOT_3 ? shoot
+                : next == Step.TO_FLOWER_2 ? uTurn : null;
         switch (next) {
             case AIM_1:
-                shooterTarget = SHOOT_RPM;
-                turretControl.holdAngle(turretCcw(-START_TURRET_CW_DEG));
+                aim(true, start, true);
                 setFeed(0, 0, false);
                 break;
             case SHOOT_1:
             case SHOOT_2:
             case SHOOT_3:
-                setFeed(0, 0, true); // TeleOp G2 A: stoppers first, loop() starts the feed STOPPER_OPEN_SEC later
+                setFeed(0, 0, true); // the TeleOp's Cross: stoppers first, loop() starts the feed STOPPER_OPEN_SEC later
                 break;
             case TO_FLOWER:
+                aim(true, start, false); // stop following: the turret stays where the volley was aimed
                 setShovel(shovelDown() - FLOWER_1_SHOVEL_UP_DEG);
                 setFeed(1.0, 1.0, false);
                 if (POSES_SET) follower.followPath(toFlower, true);
@@ -403,16 +538,17 @@ public class YessingAuto extends OpMode {
                 setFeed(1.0, 1.0, false);
                 break;
             case TO_SHOOT:
-                shooterTarget = SHOOT_2_RPM;
-                turretControl.holdAngle(turretCcw(SHOOT_TURRET_CCW_DEG)); // turned by the time it arrives
+                aim(false, shoot, false); // turned and up to speed by the time it arrives
                 setFeed(INTAKE_ON_RETURN ? 1.0 : 0.0, INTAKE_ON_RETURN ? 1.0 : 0.0, false);
                 if (POSES_SET) follower.followPath(toShoot, true);
                 break;
             case AIM_2:
-                turretControl.holdAngle(turretCcw(SHOOT_TURRET_CCW_DEG));
+            case AIM_3:
+                aim(false, shoot, true);
                 setFeed(1.0, 1.0, false);
                 break;
             case TO_FLOWER_2:
+                aim(false, shoot, false); // stop following: it comes back to this pose for the third volley
                 setShovel(shovelDown());
                 setFeed(1.0, 1.0, false);
                 if (POSES_SET) follower.followPath(toFlower2, true);
@@ -428,21 +564,20 @@ public class YessingAuto extends OpMode {
                 break;
             case TO_SHOOT_3:
                 // (turret and flywheel are still set for the shooting pose)
+                setShovel(shovelDown()); // wherever the bobbing left it
                 if (POSES_SET) follower.followPath(backToShoot, true);
-                break;
-            case AIM_3:
-                setFeed(1.0, 1.0, false);
                 break;
             case TO_PARK:
                 setFeed(1.0, 1.0, false); // intake + feeder never stop once the first volley has started
-                shooterTarget = 0;
-                turretControl.holdAngle(0); // TeleOp takes its turret zero wherever it finds it
+                shooterOn = false;
+                following = false;
+                turretControl.holdAngle(0); // the TeleOp takes its turret zero wherever it finds it
                 if (POSES_SET) follower.followPath(toPark, true);
                 break;
             case DONE:
                 setShovel(0.0); // only once parked: any earlier it lifts into the FLOWER
-                setFeed(1.0, 1.0, false);
-                shooterTarget = 0;
+                setFeed(0, 0, false); // parked and finished: nothing runs
+                shooterOn = false;
                 break;
         }
     }
@@ -453,13 +588,21 @@ public class YessingAuto extends OpMode {
         lastSec = now;
         follower.update();
         Pose pose = follower.getPose();
-        // The TeleOp aims by odometry: it carries on from this pose and this turret zero.
+        // The TeleOp carries on from this pose and this turret zero.
         PoseStorage.save(pose, blue ? Alliance.BLUE : Alliance.RED, null, 0);
         PoseStorage.turretHomeTicks = turretZeroTicks;
 
+        // ---- turret: the TeleOp's tracker, with the TeleOp's settings
+        configureTracker();
         double angle = turretSign * (turret.getCurrentPosition() - turretZeroTicks) / MainTeleOp.TURRET_TICKS_PER_DEGREE;
         double turretPower = turretControl.update(now, angle, pose.getX(), pose.getY(), pose.getHeading(), 0, null);
         turret.setPower(Range.clip(turretPower * turretSign, -1, 1));
+
+        // ---- flywheel: the TeleOp's AUTO RPM for the distance to the opening. Following: the
+        // tracker's own distance from where the robot really is (what the TeleOp's "Distance"
+        // line shows). Driving to a shooting pose: the distance from that pose.
+        double dist = following ? turretControl.getDistanceIn() : plannedDistIn;
+        shooterTarget = shooterOn ? teleopRpm(dist) : 0;
         updateShooter(now, dt);
 
         double inStep = now - stepStart;
@@ -470,14 +613,29 @@ public class YessingAuto extends OpMode {
         if (moving) stillSince = Double.NaN;
         else if (Double.isNaN(stillSince)) stillSince = now;
         boolean settled = inStep > 0.4 && !Double.isNaN(stillSince) && now - stillSince > 0.15;
-        boolean driveDone = !POSES_SET || !follower.isBusy() || settled || inStep > DRIVE_TIMEOUT_SEC;
-        // Volleys: the stoppers open on entering the step, the feed starts once they are clear.
+        boolean arrived = driveTarget != null && facing(pose, driveTarget)
+                && Math.hypot(pose.getX() - driveTarget.getX(), pose.getY() - driveTarget.getY()) < ARRIVE_IN;
+        boolean driveDone = !POSES_SET || !follower.isBusy() || settled || arrived || inStep > DRIVE_TIMEOUT_SEC;
+
+        // ---- volleys: the stoppers open on entering the step, the feed starts once they are clear
         boolean shooting = step == Step.SHOOT_1 || step == Step.SHOOT_2 || step == Step.SHOOT_3;
         double feedFor = inStep - MainTeleOp.STOPPER_OPEN_SEC; // how long the feed has been on
         intake.setPower(intakeOn(step, inStep) && !(shooting && feedFor < 0) ? 1.0 : 0.0);
-        if (shooting)
-            feeder.setPower(feedFor < 0 ? 0.0 : step != Step.SHOOT_3 || TAP_OFF_SEC <= 0
-                    || feedFor % (TAP_ON_SEC + TAP_OFF_SEC) < TAP_ON_SEC ? 1.0 : 0.0);
+        if (shooting) {
+            boolean tap = step == Step.SHOOT_3 && TAP_OFF_SEC > 0; // third volley: the TeleOp's Circle
+            feeder.setPower(feedFor < 0 ? 0.0 : !tap || feedFor % (TAP_ON_SEC + TAP_OFF_SEC) < TAP_ON_SEC ? 1.0 : 0.0);
+            int v = step == Step.SHOOT_1 ? 0 : step == Step.SHOOT_2 ? 1 : 2;
+            if (feedFor >= 0) { // for the driver screen: what the wheel was asked for and what it did
+                if (Double.isNaN(rpmAtFeed[v])) {
+                    askedRpm[v] = shooterTarget;
+                    volleyDistIn[v] = dist;
+                    rpmAtFeed[v] = shooterMeasured;
+                    lowestRpm[v] = shooterMeasured;
+                }
+                lowestRpm[v] = Math.min(lowestRpm[v], shooterMeasured);
+            }
+        }
+
         switch (step) {
             case AIM_1:
             case AIM_2:
@@ -490,8 +648,13 @@ public class YessingAuto extends OpMode {
                         && (step == Step.AIM_1 || stopped);
                 if (!ready) readySince = Double.NaN;
                 else if (Double.isNaN(readySince)) readySince = now;
-                // steady for a moment, or out of patience
-                if ((ready && now - readySince > 0.15) || inStep > READY_TIMEOUT_SEC)
+                // First volley (the wheel starts from rest): steady for a moment, or out of patience.
+                // The others: at once, or after ARRIVED_READY_TIMEOUT_SEC at the latest ...
+                boolean first = step == Step.AIM_1;
+                if (Double.isNaN(readyAt) && ((ready && now - readySince >= (first ? 0.15 : 0))
+                        || inStep > (first ? READY_TIMEOUT_SEC : ARRIVED_READY_TIMEOUT_SEC))) readyAt = now;
+                // ... and for the first volley, the extra time at speed
+                if (!Double.isNaN(readyAt) && now - readyAt >= (step == Step.AIM_1 ? FIRST_VOLLEY_SPIN_EXTRA_SEC : 0))
                     enter(step == Step.AIM_1 ? Step.SHOOT_1 : step == Step.AIM_2 ? Step.SHOOT_2 : Step.SHOOT_3);
                 break;
             }
@@ -533,7 +696,7 @@ public class YessingAuto extends OpMode {
                 if (driveDone || facing(pose, flower2)) enter(Step.INTO_FLOWER_2);
                 break;
             case AT_FLOWER_2:
-                // up, down, up, down ... and left down when the time is up
+                // up, down, up, down ... then left down
                 setShovel(shovelDown() - (inStep < SHOVEL_SHAKE_SEC
                         && (int) (inStep / Math.max(0.05, SHOVEL_SHAKE_STROKE_SEC)) % 2 == 0 ? SHOVEL_SHAKE_DEG : 0));
                 if (inStep >= FLOWER_2_SEC) enter(Step.TO_SHOOT_3);
@@ -557,43 +720,20 @@ public class YessingAuto extends OpMode {
 
         telemetry.addData("Step", "%s (%.1f s)", step, inStep);
         if (moved.length() > 0) telemetry.addData("Moved off walls", moved.toString());
-        if (!POSES_SET) telemetry.addLine("POSES NOT SET: not driving");
+        if (!POSES_SET) telemetry.addLine("POSES_SET is false: not driving");
         telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f", pose.getX(), pose.getY(), Math.toDegrees(pose.getHeading()));
-        telemetry.addData("Shooter RPM target/actual", "%.0f / %.0f", shooterTarget, shooterMeasured);
+        // the same two lines as the TeleOp's driver screen
+        telemetry.addData("RPM target / actual", "%.0f / %.0f  (AUTO RPM, the TeleOp's)", shooterTarget, shooterMeasured);
+        telemetry.addData("Distance", "%.1f in%s", dist, following ? "" : "  (from the pose it is driving to)");
         telemetry.addData("Turret", "%.1f deg, %s", angle, turretControl.status());
+        for (int v = 0; v < 3; v++)
+            if (!Double.isNaN(rpmAtFeed[v]))
+                telemetry.addData("Volley " + (v + 1), "%.1f in, asked %.0f RPM; wheel at %.0f when the feed began, lowest %.0f",
+                        volleyDistIn[v], askedRpm[v], rpmAtFeed[v], lowestRpm[v]);
         telemetry.update();
     }
 
-    /** The TeleOp's flywheel PIDF (MainTeleOp.updateShooter), with its gains. */
-    private void updateShooter(double now, double dt) {
-        double ticksPerRev = MainTeleOp.SHOOTER_TICKS_PER_REV;
-        shooterMeasured = shooter.getVelocity() * 60.0 / ticksPerRev;
-        if (shooterTarget > 0) {
-            if (kickUntil < 0) {
-                kickUntil = now + MainTeleOp.SHOOTER_KICK_SEC;
-                shooterIntegral = 0;
-                lastShooterError = 0;
-            }
-            double ticksTarget = Math.min(shooterTarget, MainTeleOp.SHOOTER_MAX_RPM) * ticksPerRev / 60.0;
-            double err = ticksTarget - shooter.getVelocity();
-            if (now < kickUntil) shooterPower = 1.0;
-            else {
-                double p = MainTeleOp.SHOOTER_F * ticksTarget + MainTeleOp.SHOOTER_P * err
-                        + MainTeleOp.SHOOTER_D * (err - lastShooterError) / dt;
-                shooterIntegral = Range.clip(shooterIntegral + err * dt, -5000, 5000);
-                shooterPower = Range.clip(p + MainTeleOp.SHOOTER_I * shooterIntegral, 0, 1);
-            }
-            lastShooterError = err;
-            // Invalid/negative encoder speed means we must not run a blind full-power loop.
-            if (now >= kickUntil && shooterPower > 0.6 && shooterMeasured < 150) shooterPower = 0;
-        } else {
-            kickUntil = -1;
-            shooterIntegral = 0;
-            lastShooterError = 0;
-            shooterPower = 0;
-        }
-        shooter.setPower(shooterPower);
-    }
+    // ================================================================== mechanisms
 
     private void setFeed(double intakePower, double feederPower, boolean stoppersOpen) {
         setStoppersOpen(stoppersOpen);
@@ -601,7 +741,7 @@ public class YessingAuto extends OpMode {
         feeder.setPower(Range.clip(feederPower, -1, 1));
     }
 
-    /** Shovel angle for driving and picking up: just clear of the tiles. */
+    /** Shovel angle for driving and picking up: just clear of the tiles (the TeleOp's clearance). */
     private static double shovelDown() { return MainTeleOp.SHOVEL_DEPLOY_DEG - MainTeleOp.SHOVEL_CLEARANCE_DEG; }
 
     /** 0 = raised, SHOVEL_DEPLOY_DEG = down: both servos together, the TeleOp's calibration. */

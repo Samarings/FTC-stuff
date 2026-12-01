@@ -107,11 +107,11 @@ btn-ps: 800, 520
 <polyline points="1190.0,159.0 1160.0,159.0 1000.0,267.0" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linejoin="round"/>
 <polyline points="1190.0,233.9 1160.0,233.9 1000.0,308.0" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linejoin="round"/>
 <polyline points="1190.0,299.8 1160.0,299.8 942.0,362.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
-<polyline points="1190.0,365.6 1160.0,365.6 1040.0,414.0" fill="none" stroke="#6A1B9A" stroke-width="2.5" stroke-linejoin="round"/>
-<polyline points="1190.0,440.5 1160.0,440.5 1076.0,450.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<polyline points="1190.0,365.6 1160.0,365.6 1040.0,414.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
+<polyline points="1190.0,440.5 1160.0,440.5 1076.0,450.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
 <polyline points="1190.0,489.4 1160.0,489.4 1004.0,450.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
 <polyline points="1190.0,590.2 1160.0,590.2 1040.0,486.0" fill="none" stroke="#C62828" stroke-width="2.5" stroke-linejoin="round"/>
-<polyline points="1190.0,673.1 1160.0,673.1 880.0,575.0" fill="none" stroke="#6A1B9A" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1190.0,678.1 1160.0,678.1 880.0,575.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
 <polyline points="1190.0,775.0 1160.0,775.0 910.0,600.0" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>
 <circle cx="600" cy="267" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
 <circle cx="600" cy="308" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
@@ -125,11 +125,11 @@ btn-ps: 800, 520
 <circle cx="1000" cy="267" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
 <circle cx="1000" cy="308" r="6" fill="#2E7D32" stroke="#FFF" stroke-width="2"/>
 <circle cx="942" cy="362" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
-<circle cx="1040" cy="414" r="6" fill="#6A1B9A" stroke="#FFF" stroke-width="2"/>
-<circle cx="1076" cy="450" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<circle cx="1040" cy="414" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
+<circle cx="1076" cy="450" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
 <circle cx="1004" cy="450" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
 <circle cx="1040" cy="486" r="6" fill="#C62828" stroke="#FFF" stroke-width="2"/>
-<circle cx="880" cy="575" r="6" fill="#6A1B9A" stroke="#FFF" stroke-width="2"/>
+<circle cx="880" cy="575" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
 <circle cx="910" cy="600" r="6" fill="#9E9E9E" stroke="#FFF" stroke-width="2"/>
 <rect x="30" y="125.0" width="380" height="68.0" rx="10" fill="#FFF" stroke="#2E7D32" stroke-width="2.5"/>
 <rect x="40" y="133.0" width="42.3" height="28" rx="7" fill="#2E7D32"/>
@@ -174,21 +174,21 @@ btn-ps: 800, 520
 <rect x="1200" y="207.9" width="44.4" height="28" rx="7" fill="#2E7D32"/>
 <text x="1222.2" y="227.9" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">R1</text>
 <text x="1256.4" y="228.9" font-size="20" font-weight="bold" fill="#111">Feeder reverse</text>
-<text x="1204" y="254.9" font-size="15" fill="#333">hold</text>
+<text x="1204" y="254.9" font-size="15" fill="#333">hold: stoppers open, then the feeder backs out</text>
 <rect x="1190" y="274.8" width="380" height="50.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
 <rect x="1200" y="285.8" width="106.1" height="28" rx="7" fill="#9E9E9E"/>
 <text x="1253.0" y="305.8" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">OPTIONS</text>
 <text x="1318.1" y="306.8" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="1190" y="331.6" width="380" height="68.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
-<rect x="1200" y="339.6" width="141.2" height="28" rx="7" fill="#6A1B9A"/>
+<rect x="1190" y="331.6" width="380" height="68.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1200" y="339.6" width="141.2" height="28" rx="7" fill="#9E9E9E"/>
 <text x="1270.6" y="359.6" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">TRIANGLE △</text>
-<text x="1353.2" y="360.6" font-size="20" font-weight="bold" fill="#111">Flip CELL by hand</text>
-<text x="1204" y="386.6" font-size="15" fill="#333">it normally follows the robot's side of the HIVE</text>
-<rect x="1190" y="406.5" width="380" height="68.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<rect x="1200" y="414.5" width="111.8" height="28" rx="7" fill="#9E9E9E"/>
+<text x="1353.2" y="360.6" font-size="20" font-weight="normal" fill="#777">not used</text>
+
+<rect x="1190" y="406.5" width="380" height="68.0" rx="10" fill="#FFF" stroke="#C62828" stroke-width="2.5"/>
+<rect x="1200" y="414.5" width="111.8" height="28" rx="7" fill="#C62828"/>
 <text x="1255.9" y="434.5" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">CIRCLE ○</text>
-<text x="1323.8" y="435.5" font-size="20" font-weight="normal" fill="#777">not used</text>
-<text x="1204" y="461.5" font-size="15" fill="#333">left empty on purpose: it is next to SHOOT</text>
+<text x="1323.8" y="435.5" font-size="20" font-weight="bold" fill="#111">TAP FIRE</text>
+<text x="1204" y="461.5" font-size="15" fill="#333">hold: stoppers open, feeder pulses until released</text>
 <rect x="1190" y="481.4" width="380" height="90.0" rx="10" fill="#FFF" stroke="#C62828" stroke-width="2.5"/>
 <rect x="1200" y="489.4" width="122.5" height="28" rx="7" fill="#C62828"/>
 <text x="1261.2" y="509.4" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">SQUARE □</text>
@@ -199,11 +199,10 @@ btn-ps: 800, 520
 <text x="1255.8" y="606.2" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">CROSS ✕</text>
 <text x="1323.6" y="607.2" font-size="20" font-weight="bold" fill="#111">HOLD TO SHOOT</text>
 <text x="1204" y="633.2" font-size="15" fill="#333">stoppers open, then feeder + intake run</text>
-<rect x="1190" y="653.1" width="380" height="90.0" rx="10" fill="#FFF" stroke="#6A1B9A" stroke-width="2.5"/>
-<rect x="1200" y="661.1" width="185.2" height="28" rx="7" fill="#6A1B9A"/>
-<text x="1292.6" y="681.1" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">RIGHT STICK ◀ ▶</text>
-<text x="1202.0" y="709.1" font-size="20" font-weight="bold" fill="#111">Aim trim 0.5° left / right</text>
-<text x="1204" y="730.1" font-size="15" fill="#333">flick the stick fully left or right, once per step</text>
+<rect x="1190" y="653.1" width="380" height="50.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1200" y="664.1" width="144.5" height="28" rx="7" fill="#9E9E9E"/>
+<text x="1272.3" y="684.1" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">RIGHT STICK</text>
+<text x="1356.5" y="685.1" font-size="20" font-weight="normal" fill="#777">not used</text>
 <rect x="1190" y="750.0" width="380" height="50.0" rx="10" fill="#FFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
 <rect x="1200" y="761.0" width="162.5" height="28" rx="7" fill="#9E9E9E"/>
 <text x="1281.3" y="781.0" font-size="18" font-weight="bold" fill="#FFF" text-anchor="middle">R3 (press stick)</text>
@@ -221,6 +220,6 @@ btn-ps: 800, 520
 <rect x="930.5" y="850" width="16" height="16" rx="2" fill="#FFF" stroke="#9E9E9E" stroke-width="2" stroke-dasharray="3 2.5"/>
 <text x="954.5" y="862" font-size="16">Not used</text>
 <rect x="30" y="900" width="1540" height="75" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
-<text x="52" y="931" font-size="17"><tspan font-weight="bold">From START:</tspan> the flywheel spins, AUTO RPM is on and the turret auto-aims by itself.&#160;&#160;&#160;·&#160;&#160;&#160;The turret aims at the CELL facing the robot; TRIANGLE △ flips it by hand.</text>
+<text x="52" y="931" font-size="17"><tspan font-weight="bold">From START:</tspan> the flywheel spins, AUTO RPM is on and the turret auto-aims by itself.&#160;&#160;&#160;·&#160;&#160;&#160;The turret aims at the CELL on the robot's side of the HIVE.</text>
 </g>
 </svg>

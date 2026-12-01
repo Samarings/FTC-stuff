@@ -35,7 +35,7 @@ import java.util.List;
  * So the pose must be right from the start: straight after "Yessing auto" it carries on from
  * the AUTO's pose and turret zero; otherwise the robot must be placed on the AUTO's start pose
  * (shown at INIT) with the turret facing straight ahead. The CELL aimed at is the one facing
- * the robot's half of the field; G2 Y flips it by hand. Nothing sees a TIP.
+ * the robot's half of the field (no button flips it any more). Nothing sees a TIP.
  * G1 A held: SHOOT/HOLD active chassis pose lock. Released: DRIVE with gentle heading hold.
  * Turret auto-aim and the flywheel are both ON from START. G2 left stick button: tap = auto-aim
  * on / retry after a fault, hold 0.5 s = MANUAL (then left stick x turns the turret).
@@ -56,13 +56,16 @@ public class MainTeleOp extends OpMode {
     // Aiming by odometry: let the Limelight correct the pose (x/y only) at most this often,
     // seconds. 0 = never, and then the Limelight is not even looked up. A Limelight that is
     // missing or sends nothing changes nothing: the robot carries on by odometry.
-    public static double RELOCALIZE_SEC=1.5; // (was 3: the team wants the Limelight in on it as often as it can see)
+    // LIMELIGHT OFF, team 2026-11-30 ("just don't let limelight do anything"; the robot ran fine
+    // with it unplugged): 0 here and false for LIMELIGHT_AIM_ASSIST below, so the Limelight is
+    // not even looked up or started, and G1 R1 does nothing. Don't turn them on unless asked.
+    public static double RELOCALIZE_SEC=0; // (was 1.5, and 3 before that)
     // Aiming by odometry, with the Limelight helping: while it has our up CELL's opening in its
     // picture, the turret points at where the CAMERA puts the opening, not where odometry does
     // (they differ when the pose has wandered, which is what put balls into the side of the
     // HIVE from the far half of the field). When the tags go out of the picture it goes back to
     // plain odometry over about 3 s. No Limelight, or it sees nothing: plain odometry.
-    public static boolean LIMELIGHT_AIM_ASSIST=true;
+    public static boolean LIMELIGHT_AIM_ASSIST=false; // (was true until 2026-11-30, see RELOCALIZE_SEC)
     // INIT this soon after "Yessing auto" stopped = carry on from its pose and turret zero.
     public static double AUTO_POSE_MAX_AGE_SEC=60.0;
     public static String SHOOTER_NAME="shooter", FEEDER_NAME="feeder", INTAKE_NAME="intake";
@@ -82,16 +85,41 @@ public class MainTeleOp extends OpMode {
     // only start pushing this long after, once the stoppers have swung clear. 0 = together.
     // (0.2 was not enough: the balls reached the stoppers before they were out of the way, 2026-11-28)
     public static double STOPPER_OPEN_SEC = 0.4;
+    // TAP FIRE, G2 Circle, while it is held: stoppers open, then the feeder gives short pushes
+    // (on / off for YessingAuto.TAP_ON_SEC / TAP_OFF_SEC, the same taps the AUTO's last volley
+    // uses, so the flywheel can catch up between balls) with the intake running, until the
+    // button is let go; then the stoppers close. G2 Cross (plain firing) wins if both are held.
     // ---- Re-locating by hand (gamepad 1), for when the aim has wandered:
-    // dpad UP = take the Limelight's word now, all of it (our up CELL must be in its picture).
-    // dpad DOWN held 0.5 s = the robot is pushed square into a field corner: x/y become that
-    // corner's (the nearest one, the robot's half-size from each wall, its heading taken to the
-    // nearest quarter turn to know which side is against which wall). The heading itself is kept.
-    // Refused if that would move the pose more than CORNER_MAX_JUMP_IN: a stray press out on
-    // the field must not throw the pose into a corner. Use the Limelight button for more.
-    // The half-sizes and the field size are the AUTO's (YessingAuto.ROBOT_HALF_LENGTH_IN /
-    // ROBOT_HALF_WIDTH_IN / FIELD_SIZE_IN), so a corner here is the same place as in the AUTO.
-    public static double CORNER_MAX_JUMP_IN = 36.0;
+    // R1 = take the Limelight's word now, all of it (our up CELL must be in its picture).
+    // D-PAD, one tap = the robot is pushed square against a WALL. Only the coordinate across
+    // that wall is set (x at the red / blue walls, y at the audience / far walls), to the wall
+    // plus half the robot; the other coordinate and the heading are left alone. So one wall
+    // fixes x, another fixes y, and nobody has to get into a corner.
+    // Which wall: the same frame as the drive sticks. UP = the wall the robot drives toward
+    // with the stick pushed up, DOWN / LEFT / RIGHT likewise. From our alliance wall that is
+    // UP = the wall opposite us, DOWN = our own; after G1 R2 it turns with the sticks (to the
+    // nearest quarter turn), so it also works for a driver standing at another wall.
+    // (Until 2026-11-29 it was fixed to the alliance wall, whatever the sticks were doing.)
+    // One wall per press: all four directions must be let go before the next press counts,
+    // and a diagonal counts as nothing. (A thumb rolling from one direction onto the next
+    // used to set a second, wrong wall.)
+    // "Half the robot" is the tracked point's distance from the face that is on the wall: the
+    // front, the back or a side (the heading, to the nearest quarter turn, says which).
+    // Refused if it would move the pose more than WALL_MAX_JUMP_IN: a stray press out on the
+    // field, or the wrong wall, must not throw the pose. Use the Limelight button for more.
+    public static double ROBOT_LENGTH_IN = 18.0, ROBOT_WIDTH_IN = 18.0;
+    // The middle of the frame is this far AHEAD of the centre of rotation (the tracked point).
+    // 2.25 = 4 - 1.75, the team's two turret measurements (2026-11-29): the pivot is 4 in
+    // behind the middle of the frame and 1.75 in behind the centre of rotation. So the tracked
+    // point is 11.25 in from the robot's front face and 6.75 in from its back face.
+    public static double FRAME_MIDDLE_AHEAD_IN = 2.25;
+    // (12, not the 36 it was while the button had to be HELD for half a second: now that a tap
+    // does it, a stray press near a wall must not be able to move the pose far.)
+    public static double WALL_MAX_JUMP_IN = 12.0;
+    // After a wall re-locate the Limelight's own corrections wait this long. A wall is exact;
+    // the camera is not, and with the robot standing still at the wall it would pull the pose
+    // half-way back to its own opinion every RELOCALIZE_SEC. G1 R1 still takes the camera at once.
+    public static double WALL_TRUST_SEC = 20.0;
     // Assumed physical travel of full shovel movement for 5-degree raise steps.
     public static double SHOVEL_DEPLOY_DEG = 170.0;
     public static double SHOVEL_RAISE_STEP_DEG = 5.0;
@@ -102,10 +130,13 @@ public class MainTeleOp extends OpMode {
     public static double SHOVEL_CLEARANCE_DEG = 3.0; // (1 still scraped; was 5 in the AUTO)
     public static boolean INTAKE_REVERSED=true, FEEDER_REVERSED=false, SHOOTER_REVERSED=false; // feeder flipped 2026-11-28 (team changed its direction on the robot)
     // Turret pivot from the robot's centre (the point the Pinpoint tracks), inches forward and
-    // left. NOT MEASURED, and 0 until it is. Twice on 2026-11-28 a value worked out from the
-    // team's misses was put here (5.0, then 5.5 forward) and both times it made the aim worse
-    // on the robot. DO NOT work it out again: only a tape-measured value goes here.
-    public static double TURRET_AXIS_OFFSET_FWD_IN=0.0;
+    // left; negative = back / right. Everything is aimed and ranged from the pivot.
+    // FWD -1.75: MEASURED by the team, 2026-11-29: the pivot is 1.75 in behind the robot's
+    // centre of ROTATION (the point the Pinpoint tracks: where the diagonals between the four
+    // wheels cross). Their first figure, 4 in, was from the middle of the frame. LEFT was not
+    // given: 0. (Two values worked out from misses the day before, +5.0 and +5.5, were wrong.)
+    // docs/biobuzz/MEASUREMENTS.md has the list.
+    public static double TURRET_AXIS_OFFSET_FWD_IN=-1.75;
     public static double TURRET_AXIS_OFFSET_LEFT_IN=0.0;
     public static double SLOW_SCALE=0.4, TURN_SCALE=0.8;
     // DRIVE: gentle heading hold. Gains use heading error in radians.
@@ -147,15 +178,9 @@ public class MainTeleOp extends OpMode {
     // (31.6, 9.9) -> 2250 and (10.2, 14.3) -> 2300. Red's audience opening is at (59.25, 54.63),
     // so those are 52.6 in and 63.5 in. (They replace 50 -> 2300 and 65 -> 2400, which were
     // distances read off the camera.)
-    // AUTO RPM only: extra RPM when the turret is turned away from the robot's front, because
-    // shots with the robot facing away from the HIVE come up short (team, 2026-11-28). Nothing
-    // with the turret straight ahead, half of this at 90 deg either way, all of it at 180:
-    // extra = this * (1 - cos(turret angle)) / 2. That shape is what a turret that sits a few
-    // inches off the robot's centre, or leans a degree or two, would need. It started as a
-    // guess of 50 (two RPM steps): shoot from one spot facing the HIVE and facing away, and change
-    // it until both go in. 0 = off.
-    // 50 -> 25 on 2026-11-28: with the turret pointing backward the shots were about 25 RPM too high.
-    public static double RPM_FACING_AWAY_EXTRA = 25.0;
+    // (Until 2026-11-29 AUTO RPM added up to 25 RPM as the turret turned away from the robot's
+    // front, RPM_FACING_AWAY_EXTRA. The team had it taken out: it was making the shots worse.
+    // AUTO RPM now depends on the distance alone. Don't add it back unless asked.)
     // RETUNED 2026-11-28 from four shots the team gave as where the robot stood -> the RPM that
     // scored. Distance = robot to the opening as this code measures it:
     //   (55.7, 14.3) 39.1 in -> 2200      (41.3, 13.3) 43.4 in -> 2225
@@ -163,7 +188,37 @@ public class MainTeleOp extends OpMode {
     // The two far ones disagree (the nearer wants MORE: it is the one from the opponents' side
     // of the HIVE), so the table is the straight line that fits all four best, 4.18 RPM per
     // inch: within 5 RPM of the two near shots and about 20 between the two far ones.
-    public static double[] RPM_POINTS = {39.1, 2205, 60.2, 2293};
+    // (That table, {39.1, 2205, 60.2, 2293}, was taken before the pod offsets were measured.)
+    // RETUNED 2026-11-29 from the team's test log (92 volleys of 4 from six tiles along the
+    // audience wall, MANUAL RPM, red). Distance = turret pivot to the opening (58.0, 53.38),
+    // taking the robot as facing the far wall (back on the audience wall; heading not logged).
+    // Second pass the same day (the first, {47.8, 2200, 54.4, 2300, 64.9, 2350, 82.5, 2575},
+    // was "not accurate"): two independent fits of every ball marked under / over, not of the
+    // hit rate. Both found one straight line, about 10 RPM per inch, through all six tiles:
+    //   tile 3 (59.1, 7.3)  47.8 in -> 2210     tile 4 (82.0, 7.3)  53.5 in -> 2260
+    //   tile 2 (31.3, 6.7)  55.3 in -> 2290     tile 5 (102.9, 9.0) 64.4 in -> 2365
+    //   tile 1 (13.7, 7.0)  65.4 in -> 2395 or more (still under at 2350, never once over)
+    //   tile 6 (125.2, 5..9) 81.5-83.8 in -> 2555..2600 (pose had drifted there: +/- 30)
+    // The first pass was 30-40 low around 65 in: it took 2350 because that scored best, but
+    // every miss there was an under. Tiles on opposite sides of the HIVE at the same distance
+    // agree, so distance alone is enough. The same ball-to-ball spread is about +/- 25-50 RPM:
+    // a volley at one RPM often has an under and an over, and the table cannot fix that.
+    // 30 -> 2210 is NOT a shot: nothing nearer than 47.8 in was tested, and it stops the line
+    // from carrying on downward (a close shot at a high opening does not need less speed).
+    // Replace it when a close shot is measured. Past 83 in the line carries on (untested).
+    // THIRD PASS, 2026-11-30: with the line above ({30, 2210, 47.8, 2210, 65, 2385, 83, 2580})
+    // the team found shots going SHORT, in the TeleOp and in the AUTO (which shoots from 51 and
+    // 55 in). The line sat where misses change from under to over, and at 53-55 in that is the
+    // edge where unders start: tile 2 at 2275 lost 3 of 12 under, at 2300-2325 none under.
+    // Now fitted to the RPM that scored most, using every row of the same log (367 balls):
+    //   47.8 in: 2200 12/12, 2225 11/12          -> 2230 (the top of what scored)
+    //   52.5-53.5 in: 2300 19/20                 -> 2295
+    //   55.3 in: 2300 11/12, 2325 25/28          -> 2315
+    //   64.4 in: 2350 8/8;  65.4 in: 2350 19/20, never over -> 2390 at 65.4
+    //   81-85 in (tap fire, half in at best)     -> 2575, unchanged
+    // If shots are still short after this, the robot no longer shoots as it did for that log
+    // (it notes a "suspected mechanical issue, shots going under"): take new points.
+    public static double[] RPM_POINTS = {30.0, 2230, 47.8, 2230, 53.2, 2295, 55.3, 2315, 65.4, 2390, 83.0, 2575};
     // The turret aims straight at the opening: no aim corrections by default (team, 2026-11-28:
     // "the angle trims are actually messing it up"). What was tried and taken out: aiming 9.4 in
     // behind the opening; a fixed 6.5 deg left, then mirrored at the other CELL, then a
@@ -171,14 +226,12 @@ public class MainTeleOp extends OpMode {
     // AIM_DEEPER_IN: aim this far behind the opening point, into the CELL (inches).
     public static double AIM_DEEPER_IN = 0.0;
     // Aim trim, degrees to the RIGHT seen from behind the shot; negative = left. The same from
-    // every position. 0 unless the driver moves it with the G2 right stick (0.5 deg a tap);
+    // every position. 0 unless the driver moves it with G1 Square / Circle (0.5 deg a tap);
     // it goes back to this at STOP.
     public static double AIM_TRIM_RIGHT_DEG = 0.0, AIM_TRIM_STEP_DEG = 0.5;
-    // The same, but used INSTEAD when aiming at the CELL on the other side of the HIVE from the
-    // one we start at (red: the far CELL; blue: the audience CELL). 6 right: the team's number
-    // (2026-11-28), shots there went left with the robot facing the blue wall. The init side
-    // keeps AIM_TRIM_RIGHT_DEG. The G2 right stick moves whichever one is in use.
-    public static double AIM_TRIM_FAR_SIDE_RIGHT_DEG = 10.0; // (6 "wasn't anywhere near high enough", team 2026-11-28)
+    // (A separate far-side trim, 6 then 10 deg right, was in use until 2026-11-29. It was
+    // covering for the odometry pod offsets being wrong; with those, the turret pivot and the
+    // start pose measured, the team found it better with no trim, so it is gone.)
     // Added to the distance before it is looked up, for when the screen reads consistently more
     // or less than your tape.
     public static double DISTANCE_TRIM_IN = 0.0;
@@ -227,8 +280,9 @@ public class MainTeleOp extends OpMode {
     // into from its own side of the HIVE (audience CELL from the audience half of the field,
     // y < 72; far CELL from the far half), and aiming at the other one from behind read as a
     // long shot and sent the balls right over the HIVE. The CELL changes when the robot is this
-    // far past the middle of the field, so it cannot flicker there. G2 Y still flips it by hand,
-    // until the robot next crosses. 0 or less = off (G2 Y only).
+    // far past the middle of the field, so it cannot flicker there. (G2 Triangle used to flip
+    // it by hand; the team had no use for it, removed 2026-11-29.) 0 or less = off: the CELL
+    // then stays the one chosen at INIT.
     public static double CELL_BY_SIDE_BAND_IN=6.0;
     /**
      * Wall to wall, inches: the AUTO's (141.5, a real field). Its poses are measured from the
@@ -236,9 +290,6 @@ public class MainTeleOp extends OpMode {
      * corners, and where the HIVES are (they sit about the field's real centre, 70.75, not 72).
      */
     private static double fieldIn(){return YessingAuto.FIELD_SIZE_IN;}
-    /** Aiming at the CELL that is not our starting one (red: far, blue: audience). */
-    private boolean farSide(){return audience==blue;}
-    private double trimHere(){return farSide()?AIM_TRIM_FAR_SIDE_RIGHT_DEG:AIM_TRIM_RIGHT_DEG;}
     public static double CELL_SWITCH_SEC=0.5;
     // Turret feedforward: power per deg/s the aim point moves (robot turning or driving past).
     // ~1/864 from the turret's ~144 RPM no-load speed. 0 = off.
@@ -255,13 +306,16 @@ public class MainTeleOp extends OpMode {
     private boolean autoRpm=true, shovelDeployed=false;
     private int prevAimNudge=0;
     private double g2StickSince=Double.NaN;
-    private boolean prevG2Stick=false, prevG2Back=false, prevG2Y=false, prevG2X=false;
+    private boolean prevG2Stick=false, prevG2Back=false, prevG2X=false;
     private boolean prevG2L=false, prevG2R=false, prevG1Y=false;
     private double shootSince=Double.NaN; // when G2 A went down
-    private double limelightAskedUntil=-1, cornerHeldSince=Double.NaN;
-    private boolean prevG1Up=false;
+    private double tapSince=Double.NaN;   // when G2 Circle went down
+    private double limelightAskedUntil=-1;
+    private int wallHeld=0; // the D-pad last loop: 0 nothing, 1 up, 2 down, 3 left, 4 right, -1 two at once
+    private double ejectSince=Double.NaN; // when G2 R1 (feeder out) went down
+    private boolean prevG1Rb=false;
     private String relocateNote="";
-    private boolean prevG1Lb=false, prevG1Left=false, prevG1Right=false, prevG1ShovelTrigger=false, prevG1ZeroHeading=false;
+    private boolean prevG1Lb=false, prevG1Back=false, prevG1Start=false, prevG1ShovelTrigger=false, prevG1ZeroHeading=false;
     private double lastSec=0, lastShooterError=0, shooterIntegral=0, shooterPower=0;
     private double kickUntil=-1, headingTarget=0, headingPrevErr=0;
     private boolean shootHold=false;
@@ -275,7 +329,7 @@ public class MainTeleOp extends OpMode {
     private boolean fromAuto=false;
     private double driveForward=0;
     private boolean robotOnAudienceSide=true;
-    private double trimAtInit=AIM_TRIM_RIGHT_DEG, trimFarAtInit=AIM_TRIM_FAR_SIDE_RIGHT_DEG; // the G2 stick moves the statics; put them back at STOP
+    private double trimAtInit=AIM_TRIM_RIGHT_DEG; // G1 Square / Circle move the statics; put them back at STOP
     private double shooterTarget=0, shooterMeasured=0;
     private double manualRpm=MANUAL_RPM_START, turnSensitivity=TURN_SCALE, shovelAngleDeg=0.0;
     private Follower follower;
@@ -323,7 +377,7 @@ public class MainTeleOp extends OpMode {
         shooter.setPower(0); feeder.setPower(0); intake.setPower(0);
         turretControl=new StartupTurretController(hardwareMap);
         turretControl.setDirectionSign(TURRET_ENCODER_SIGN);
-        trimAtInit=AIM_TRIM_RIGHT_DEG;trimFarAtInit=AIM_TRIM_FAR_SIDE_RIGHT_DEG;
+        trimAtInit=AIM_TRIM_RIGHT_DEG;
         fromAuto=PoseStorage.isFresh(AUTO_POSE_MAX_AGE_SEC);
         if(fromAuto){blue=PoseStorage.alliance==Alliance.BLUE;audience=!blue;}
         chooseStartPose();
@@ -345,7 +399,7 @@ public class MainTeleOp extends OpMode {
                 Math.toDegrees(startPose.getHeading()),fromAuto?"where the AUTO ended (robot moved by hand since? G1 LB)"
                         :"the AUTO's start pose: THE ROBOT MUST BE THERE, turret straight ahead"));
         telemetry.addData("Turret zero",fromAuto?"the AUTO's":"here, at INIT: keep it straight ahead");
-        telemetry.addLine("G1 X = BLUE, B = RED"+(fromAuto?"; LB = robot was moved by hand":""));
+        telemetry.addLine("G1 Square = BLUE, Circle = RED"+(fromAuto?"; L1 = robot was moved by hand":""));
         telemetry.update();
     }
     /** Odometry's starting field pose: where the AUTO left the robot, else the AUTO's start pose. */
@@ -377,12 +431,12 @@ public class MainTeleOp extends OpMode {
         // Update follower once per loop: current Pedro/Pinpoint pose is used by turret tracking.
         follower.update();
         Pose pose=follower.getPose();
-        if(edge(gamepad1.dpad_left,prevG1Left))
+        if(edge(gamepad1.back,prevG1Back)) // Create = less, Options = more
             turnSensitivity=Range.clip(turnSensitivity-TURN_SENSITIVITY_STEP,TURN_SENSITIVITY_MIN,TURN_SENSITIVITY_MAX);
-        prevG1Left=gamepad1.dpad_left;
-        if(edge(gamepad1.dpad_right,prevG1Right))
+        prevG1Back=gamepad1.back;
+        if(edge(gamepad1.start,prevG1Start))
             turnSensitivity=Range.clip(turnSensitivity+TURN_SENSITIVITY_STEP,TURN_SENSITIVITY_MIN,TURN_SENSITIVITY_MAX);
-        prevG1Right=gamepad1.dpad_right;
+        prevG1Start=gamepad1.start;
         // G1 right trigger: stick forward becomes the way the robot faces now. Only the sticks'
         // frame: the pose itself is the field pose the turret aims by, and is never re-zeroed.
         boolean zeroHeading=gamepad1.right_trigger>0.5;
@@ -472,9 +526,6 @@ public class MainTeleOp extends OpMode {
         if(edge(g2Stick,prevG2Stick)){turretControl.autoOn();g2StickSince=now;}
         else if(g2Stick&&now-g2StickSince>0.5){turretControl.setAuto(false);g2StickSince=Double.NaN;}
         prevG2Stick=g2Stick;
-        if(edge(gamepad2.y,prevG2Y)){
-            audience=!audience;turretControl.selectCluster(blue,audience);
-        }prevG2Y=gamepad2.y;
         // The CELL that faces the robot (see CELL_BY_SIDE_BAND_IN).
         if(CELL_BY_SIDE_BAND_IN>0&&!USE_LIMELIGHT){
             double mid=fieldIn()/2;
@@ -490,44 +541,57 @@ public class MainTeleOp extends OpMode {
         // and a stray press dropped the wheel to idle between shots. No button turns it off now.)
         if(edge(gamepad2.back,prevG2Back))idleOn=!idleOn;prevG2Back=gamepad2.back;
         // D-pad left/right adjusts MANUAL RPM ONLY, even while auto mode is selected.
-        int nudge=gamepad2.right_stick_x>0.7?1:gamepad2.right_stick_x<-0.7?-1:0;
-        if(nudge!=0&&prevAimNudge==0){
-            if(farSide())AIM_TRIM_FAR_SIDE_RIGHT_DEG=Range.clip(AIM_TRIM_FAR_SIDE_RIGHT_DEG+nudge*AIM_TRIM_STEP_DEG,-15,15);
-            else AIM_TRIM_RIGHT_DEG=Range.clip(AIM_TRIM_RIGHT_DEG+nudge*AIM_TRIM_STEP_DEG,-15,15);
-        }
+        int nudge=gamepad1.b?1:gamepad1.x?-1:0; // G1 Circle = aim right, Square = aim left (was the G2 right stick)
+        if(nudge!=0&&prevAimNudge==0)AIM_TRIM_RIGHT_DEG=Range.clip(AIM_TRIM_RIGHT_DEG+nudge*AIM_TRIM_STEP_DEG,-15,15);
         prevAimNudge=nudge;
         if(edge(gamepad2.dpad_left,prevG2L))manualRpm=Range.clip(manualRpm-MANUAL_RPM_STEP,0,SHOOTER_MAX_RPM);
         prevG2L=gamepad2.dpad_left;
         if(edge(gamepad2.dpad_right,prevG2R))manualRpm=Range.clip(manualRpm+MANUAL_RPM_STEP,0,SHOOTER_MAX_RPM);
         prevG2R=gamepad2.dpad_right;
         turretControl.setDirectionSign(TURRET_ENCODER_SIGN);
-        turretControl.update(gamepad2.left_stick_x,pose,now,trimHere());
+        turretControl.update(gamepad2.left_stick_x,pose,now,AIM_TRIM_RIGHT_DEG);
         // The Limelight's occasional word on where the robot is (see RELOCALIZE_SEC).
         double[] fix=turretControl.poseCorrection(now);
-        // G1 dpad up: the Limelight's word now, in full. Asked for 3 s, taken as soon as it can see.
-        if(edge(gamepad1.dpad_up,prevG1Up))limelightAskedUntil=now+3.0;
-        prevG1Up=gamepad1.dpad_up;
+        // G1 R1: the Limelight's word now, in full. Asked for 3 s, taken as soon as it can see.
+        if(edge(gamepad1.right_bumper,prevG1Rb))limelightAskedUntil=now+3.0;
+        prevG1Rb=gamepad1.right_bumper;
         if(fix==null&&now<limelightAskedUntil){
             fix=turretControl.poseCorrectionNow(now);
             if(fix!=null){limelightAskedUntil=-1;gamepad1.rumble(250);relocateNote=String.format("Limelight button: moved %.1f in",Math.hypot(fix[0],fix[1]));}
         }
-        // G1 dpad down held 0.5 s: the robot is square in the nearest field corner.
-        if(!gamepad1.dpad_down)cornerHeldSince=Double.NaN;
-        else if(Double.isNaN(cornerHeldSince))cornerHeldSince=now;
-        else if(fix==null&&now-cornerHeldSince>=0.5){
-            cornerHeldSince=Double.POSITIVE_INFINITY; // once per press
+        // G1 D-pad tapped: the robot is square against that wall (see ROBOT_LENGTH_IN).
+        // The gamepad rumbles once when it takes, and gives two short blips when it refuses.
+        int wallDown=(gamepad1.dpad_up?1:0)+(gamepad1.dpad_down?1:0)+(gamepad1.dpad_left?1:0)+(gamepad1.dpad_right?1:0);
+        int wallNow=wallDown>1?-1:gamepad1.dpad_up?1:gamepad1.dpad_down?2:gamepad1.dpad_left?3:gamepad1.dpad_right?4:0;
+        boolean wallTapped=wallNow>0&&wallHeld==0; // one direction, pressed from nothing
+        wallHeld=wallNow;
+        if(wallTapped){
+            // (on top of a Limelight correction made in this same loop, if there was one)
+            double hereX=pose.getX()+(fix==null?0:fix[0]),hereY=pose.getY()+(fix==null?0:fix[1]);
+            // The button as a direction on the field, in the sticks' frame: UP is the way the
+            // robot drives with the stick pushed up (driveForward: away from our alliance
+            // wall unless G1 R2 turned it), to the nearest wall; LEFT is a quarter turn left.
+            double up=Math.round(driveForward/(Math.PI/2))*(Math.PI/2);
+            double toward=up+(wallNow==1?0:wallNow==2?Math.PI:wallNow==3?Math.PI/2:-Math.PI/2);
+            int ax=(int)Math.round(Math.cos(toward)),ay=(int)Math.round(Math.sin(toward)); // one of them is +/-1
             double quarter=Math.round(pose.getHeading()/(Math.PI/2))*(Math.PI/2);
-            double c=Math.abs(Math.cos(quarter)),s=Math.abs(Math.sin(quarter));
-            double fromWallX=c*YessingAuto.ROBOT_HALF_LENGTH_IN+s*YessingAuto.ROBOT_HALF_WIDTH_IN;
-            double fromWallY=s*YessingAuto.ROBOT_HALF_LENGTH_IN+c*YessingAuto.ROBOT_HALF_WIDTH_IN;
-            double wall=fieldIn(); // (the far walls are where the AUTO has them)
-            double dx=(pose.getX()<wall/2?fromWallX:wall-fromWallX)-pose.getX(),dy=(pose.getY()<wall/2?fromWallY:wall-fromWallY)-pose.getY();
-            if(Math.hypot(dx,dy)<=CORNER_MAX_JUMP_IN){
-                fix=new double[]{dx,dy};
+            // Which face is on the wall: +1 the front, -1 the back, 0 a side. The tracked point is
+            // not in the middle of the frame front-to-back (FRAME_MIDDLE_AHEAD_IN).
+            long face=Math.round(Math.cos(quarter)*ax+Math.sin(quarter)*ay);
+            double half=face==0?ROBOT_WIDTH_IN/2:ROBOT_LENGTH_IN/2+face*FRAME_MIDDLE_AHEAD_IN;
+            double at=ax+ay>0?fieldIn()-half:half; // the centre's coordinate with the robot on that wall
+            double dx=ax!=0?at-hereX:0,dy=ay!=0?at-hereY:0,moved=Math.abs(dx+dy);
+            String wall=ax>0?"blue wall":ax<0?"red wall":ay>0?"far wall":"audience wall";
+            if(moved<=WALL_MAX_JUMP_IN){
+                fix=new double[]{(fix==null?0:fix[0])+dx,(fix==null?0:fix[1])+dy};
                 turretControl.poseShifted(dx,dy);
-                gamepad1.rumble(250);
-                relocateNote=String.format("corner: moved %.1f in",Math.hypot(dx,dy));
-            }else relocateNote=String.format("corner REFUSED: %.0f in from the nearest corner (limit %.0f)",Math.hypot(dx,dy),CORNER_MAX_JUMP_IN);
+                turretControl.relocalizeNotBefore(now+WALL_TRUST_SEC);
+                gamepad1.rumble(400);
+                relocateNote=String.format("%s: %s set to %.1f (moved %+.1f in)",wall,ax!=0?"x":"y",at,dx+dy);
+            }else{
+                gamepad1.rumbleBlips(2);
+                relocateNote=String.format("%s REFUSED: odometry puts the robot %.0f in from where it would be on that wall (limit %.0f)",wall,moved,WALL_MAX_JUMP_IN);
+            }
         }
         if(fix!=null){
             follower.setPose(new Pose(pose.getX()+fix[0],pose.getY()+fix[1],pose.getHeading()));
@@ -543,27 +607,37 @@ public class MainTeleOp extends OpMode {
                 ? (Double.isFinite(dist) && dist>0 ? calculateAutoRpm(dist) : RPM_REFERENCE)
                 : manualRpm;
         if(!Double.isFinite(rpm))rpm=RPM_REFERENCE;
-        // (see RPM_FACING_AWAY_EXTRA)
-        double facingAwayRpm=autoRpm?RPM_FACING_AWAY_EXTRA*(1.0-Math.cos(Math.toRadians(turretControl.lastAngleDeg())))/2.0:0.0;
-        rpm+=facingAwayRpm;
         shooterTarget=shooterOn?Range.clip(rpm,0,SHOOTER_MAX_RPM):0;
         updateShooter(now,dt);
         double feederP=gamepad2.right_trigger>0.05?gamepad2.right_trigger*FEEDER_MAX_POWER:0;
         double intakeP=gamepad2.left_trigger>0.05?INTAKE_MAX_POWER:0;
         // Bumpers independently reverse only their named mechanism.
-        if(gamepad2.right_bumper)feederP=-EJECT_POWER;
+        // Feeder out (G2 R1): the stoppers open, and the feeder backs out once they have had
+        // half the firing pause to swing clear (team, 2026-11-29). Firing (Cross / Circle) wins.
+        boolean feederOut=gamepad2.right_bumper&&!gamepad2.a&&!gamepad2.b;
+        if(!feederOut)ejectSince=Double.NaN;else if(Double.isNaN(ejectSince))ejectSince=now;
+        if(feederOut)feederP=now-ejectSince>=STOPPER_OPEN_SEC/2?-EJECT_POWER:0;
         if(gamepad2.left_bumper)intakeP=-EJECT_POWER;
         // A has priority over bumpers and triggers only while held.
         if(gamepad2.a){
+            tapSince=Double.NaN;
             if(Double.isNaN(shootSince))shootSince=now;
             setStopperOpen(true);
             // stoppers first: nothing pushes the balls until they have had time to swing clear
             double feed=now-shootSince>=STOPPER_OPEN_SEC?1.0:0.0;
             feederP=feed;
             intakeP=feed;
-        }else{
+        }else if(gamepad2.b){ // tap fire: pushes for as long as Circle is held
             shootSince=Double.NaN;
-            setStopperOpen(false);
+            if(Double.isNaN(tapSince))tapSince=now;
+            setStopperOpen(true);
+            double on=YessingAuto.TAP_ON_SEC,cycle=Math.max(0.02,on+YessingAuto.TAP_OFF_SEC);
+            double fed=now-tapSince-STOPPER_OPEN_SEC; // how long since the stoppers were clear
+            feederP=fed>=0&&fed%cycle<on?1.0:0.0;
+            intakeP=fed>=0?1.0:0.0;
+        }else{
+            shootSince=Double.NaN;tapSince=Double.NaN;
+            setStopperOpen(feederOut);
         }
         feeder.setPower(Range.clip(feederP,-1,1));
         intake.setPower(Range.clip(intakeP,-1,1));
@@ -574,9 +648,9 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Turret",String.format("%s %.1f deg; %s",turretControl.isAuto()?"AUTO":"MANUAL",turretControl.lastAngleDeg(),turretControl.status()));
         telemetry.addData("Alliance / CELL",String.format("%s / %s",blue?"BLUE":"RED",audience?"AUDIENCE":"OPPOSITE"));
         telemetry.addData("RPM target / actual",String.format("%.0f / %.0f  (%s, manual %.0f)",shooterTarget,shooterMeasured,autoRpm?"AUTO":"MANUAL",manualRpm));
-        telemetry.addData("Distance",String.format("%.1f in%s",dist,facingAwayRpm>=0.5?String.format("  (+%.0f rpm: turret turned away)",facingAwayRpm):""));
-        telemetry.addData("Aim trim",String.format("%s (%s side)",trimHere()==0?"none":String.format("%.1f deg %s",
-                Math.abs(trimHere()),trimHere()<0?"LEFT":"RIGHT"),farSide()?"far":"init"));
+        telemetry.addData("Distance",String.format("%.1f in",dist));
+        telemetry.addData("Aim trim",AIM_TRIM_RIGHT_DEG==0?"none":String.format("%.1f deg %s",
+                Math.abs(AIM_TRIM_RIGHT_DEG),AIM_TRIM_RIGHT_DEG<0?"LEFT":"RIGHT"));
         double shotAngle=turretControl.getShotAngleDeg();
         if(Double.isFinite(shotAngle)&&shotAngle>60)telemetry.addData("Shot angle",shotAngle>90
                 ?String.format("%.0f deg - BEHIND the opening",shotAngle):String.format("%.0f deg - TOO FAR TO THE SIDE",shotAngle));
@@ -686,12 +760,35 @@ public class MainTeleOp extends OpMode {
     }
     @Override public void stop(){
         if(turretControl!=null)turretControl.stop();
-        AIM_TRIM_RIGHT_DEG=trimAtInit;AIM_TRIM_FAR_SIDE_RIGHT_DEG=trimFarAtInit;
+        AIM_TRIM_RIGHT_DEG=trimAtInit;
         if(shooter!=null)shooter.setPower(0);
         if(feeder!=null)feeder.setPower(0);
         if(intake!=null)intake.setPower(0);
         if(rightStop!=null && leftStop!=null)setStopperOpen(false);
         if(follower!=null){follower.setTeleOpDrive(0,0,0,false);}
+    }
+
+    /** A Limelight result's AprilTags as plain numbers (camera space, inches); null if it has no tag list. */
+    public static TurretTracker.Tag[] tagsOf(LLResult result) {
+        List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+        if (tags == null) return null;
+        java.util.ArrayList<TurretTracker.Tag> out = new java.util.ArrayList<>();
+        for (LLResultTypes.FiducialResult tag : tags) {
+            try {
+                Position p = tag.getTargetPoseCameraSpace().getPosition().toUnit(DistanceUnit.INCH);
+                TurretTracker.Tag t = new TurretTracker.Tag();
+                t.id = tag.getFiducialId();
+                t.txDeg = tag.getTargetXDegrees();
+                t.x = p.x;
+                t.y = p.y;
+                t.z = p.z;
+                t.area = tag.getTargetArea();
+                out.add(t);
+            } catch (RuntimeException ignored) {
+                // Skip malformed tag pose
+            }
+        }
+        return out.toArray(new TurretTracker.Tag[0]);
     }
 
     /** The turret motor and (with USE_LIMELIGHT) the Limelight. All the aiming logic is in {@link TurretTracker}. */
@@ -829,6 +926,7 @@ public class MainTeleOp extends OpMode {
         public double[] poseCorrection(double now) { return tracker.poseCorrection(now); }
         public double[] poseCorrectionNow(double now) { return limelight == null ? null : tracker.poseCorrectionNow(now); }
         public void poseShifted(double dx, double dy) { tracker.poseShifted(dx, dy); }
+        public void relocalizeNotBefore(double t) { tracker.relocalizeNotBefore(t); }
         public double getCameraAimIn() { return tracker.getCameraAimIn(); }
         public String getRelocalizeNote(double now) {
             return USE_LIMELIGHT ? "off (the camera is aiming)" : !(RELOCALIZE_SEC > 0) ? "off (RELOCALIZE_SEC = 0)"
@@ -856,29 +954,22 @@ public class MainTeleOp extends OpMode {
                 lastTs = ts;
                 lastTsChange = now;
             }
-            frame.timestampMs = ts != 0.0 && now - lastTsChange < 1.0 ? ts : result.getControlHubTimeStamp();
+            boolean ownTimestamp = ts != 0.0 && now - lastTsChange < 1.0;
+            frame.timestampMs = ownTimestamp ? ts : result.getControlHubTimeStamp();
             frame.latencyMs = Math.max(0.0, result.getStaleness())
                     + Math.max(0.0, result.getCaptureLatency())
                     + Math.max(0.0, result.getTargetingLatency());
-            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
-            if (tags == null) return frame;
-            java.util.ArrayList<TurretTracker.Tag> out = new java.util.ArrayList<>();
-            for (LLResultTypes.FiducialResult tag : tags) {
-                try {
-                    Position p = tag.getTargetPoseCameraSpace().getPosition().toUnit(DistanceUnit.INCH);
-                    TurretTracker.Tag t = new TurretTracker.Tag();
-                    t.id = tag.getFiducialId();
-                    t.txDeg = tag.getTargetXDegrees();
-                    t.x = p.x;
-                    t.y = p.y;
-                    t.z = p.z;
-                    t.area = tag.getTargetArea();
-                    out.add(t);
-                } catch (RuntimeException ignored) {
-                    // Skip malformed tag pose
-                }
+            TurretTracker.Tag[] seen = tagsOf(result);
+            if (seen == null) return frame;
+            frame.tags = seen;
+            if (!ownTimestamp) {
+                // No frame timestamp from the Limelight: the hub's own changes on every poll, so
+                // one picture would be counted as many independent sightings (and re-locating
+                // waits for 25 of them). Use the picture's contents to tell a new one from a repeat.
+                double same = 0;
+                for (TurretTracker.Tag t : frame.tags) same = 31 * same + 1000 * t.id + t.txDeg + t.x + t.y + t.z;
+                frame.timestampMs = same;
             }
-            frame.tags = out.toArray(new TurretTracker.Tag[0]);
             return frame;
         }
 

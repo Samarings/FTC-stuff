@@ -34,11 +34,15 @@ public class Constants {
             .xVelocity(67.57040237066315)
             .yVelocity(57.18275463674951);
     public static PinpointConstants localizerConstants = new PinpointConstants()
-            // Calibrated by the team (2026-11-20): 12 mm and 90 mm. The signs are the ones this
-            // file already had; check with the 10-spin test in "Localization Test" (the position
-            // should barely move) and flip a sign if it drifts in a circle.
-            .forwardPodY(12)
-            .strafePodX(-90)
+            // MEASURED by the team with a ruler, 2026-11-29, from the centre of rotation (where
+            // the diagonals between the four wheels cross) to the middle of each pod's wheel:
+            //   forward/back pod: 4 3/4 in to the RIGHT  -> forwardPodY = -120.65 mm (left is +)
+            //   left/right pod:   4 in BEHIND            -> strafePodX  = -101.6 mm  (forward is +)
+            // Before this the file had 12 and -90: the forward pod was out by 133 mm, which adds
+            // about 5 in of false travel for every quarter turn the robot makes.
+            // Check with a 10-turn spin on the spot: x and y should come back within about an inch.
+            .forwardPodY(-120.65)
+            .strafePodX(-101.6)
             .distanceUnit(DistanceUnit.MM)
             .hardwareMapName("pinpoint")
             .encoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD)

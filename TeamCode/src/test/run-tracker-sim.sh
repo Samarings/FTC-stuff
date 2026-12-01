@@ -13,4 +13,9 @@ case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SRC="$(cygpath -w "$SRC")";; esac
 OUT=build/tracker-sim
 mkdir -p "$OUT"
 javac -nowarn -encoding UTF-8 -d "$OUT" "$SRC" "$SIM"
+PROBE=TeamCode/src/test/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/TrackerFaultProbe.java
+javac -nowarn -encoding UTF-8 -d "$OUT" "$SRC" "$PROBE"
+# The fault probe first (bad encoder values, a stuck turret, limits), then the simulator.
+# A full run only: not when asking for --geom or one --trace.
+case " $* " in *" --geom "*|*--trace=*) ;; *) java -cp "$OUT" org.firstinspires.ftc.teamcode.biobuzz.teleop.TrackerFaultProbe;; esac
 java -cp "$OUT" org.firstinspires.ftc.teamcode.biobuzz.teleop.TurretTrackerSim "$@"

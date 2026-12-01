@@ -14,11 +14,13 @@ New code lives in `TeamCode/.../teamcode/biobuzz/`: shared classes at the top le
 `HeadingHold`, `PidfStore`, `Field`, `PoseStorage`), `auto/` (engine `BiobuzzAutoBase` +
 one OpMode per route, poses in `AutoPoses`), `teleop/` (`MainTeleOp`, its turret aiming `TurretTracker`, `ShooterPidfTuner`).
 
-**The only TeleOps are "Yessing teleop" (`MainTeleOp`) and "BIOBUZZ Shooter PIDF Tuner"
-(`ShooterPidfTuner`).** Every other TeleOp was deleted on 2026-11-26 at the team's request:
+**The only TeleOps are "Yessing teleop" (`MainTeleOp`), "BIOBUZZ Shooter PIDF Tuner"
+(`ShooterPidfTuner`) and "Yessing pose finder" (`teleop/PoseFinder`, brought back 2026-11-30
+at the team's request: drive by hand from the AUTO's start pose and read poses off the
+screen).** Every other TeleOp was deleted on 2026-11-26 at the team's request:
 the `calibration/` OpModes (Shooter Tuning, Localization Test, Vision Check, Turret
 Calibration, Turret PIDF Tuner, Motor Test, PIDF Tuner) and Pedro's `pedroPathing/Tuning.java`
-are in git history at commit 82fb8f7; `PoseFinder` and `ServoCalibration` were never
+are in git history at commit 82fb8f7; `ServoCalibration` was never
 committed. Comments and briefs that name them refer to that history. Don't add them back
 unless asked.
 
@@ -29,7 +31,9 @@ changing `Turret`, `Vision.centerOf` or `ShotSolver.aimDirectionDeg`.
 The match TeleOp's aiming is `teleop/TurretTracker.java`: pure Java, no SDK imports, so it
 runs against a simulated HIVE, turret and Limelight:
 `bash TeamCode/src/test/run-tracker-sim.sh` (about 110 runs, a second or two; `--trace=S2-45-70+,+1,+1`
-prints one run over time, `--geom` the HIVE coordinates). **Run it after any change to
+prints one run over time, `--geom` the HIVE coordinates). A full run starts with
+`TrackerFaultProbe` (12 checks from a teammate's review: bad encoder values, a stuck turret,
+manual mode, the travel limits). **Run it after any change to
 `TurretTracker`, and keep it free of SDK imports.** The simulator was written independently
 of the tracker from the manual's figures; don't "fix" a failing run by editing the simulator's
 geometry.
@@ -41,35 +45,62 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
 - One field frame, the AUTO's: 141.5 in wall to wall (`YessingAuto.FIELD_SIZE_IN`, copied
   into `TurretTracker.FIELD_SIZE_IN`), so the HIVES sit about 70.75, not 72. `Field.java`'s
   144 is not used by the TeleOp.
-- The Limelight re-locates (`MainTeleOp.RELOCALIZE_SEC`, `TurretTracker.poseCorrection`):
+- **The Limelight does nothing, anywhere** (team, 2026-11-30: "just don't let limelight do
+  anything", after the robot ran fine with it unplugged). `MainTeleOp.RELOCALIZE_SEC` = 0 and
+  `LIMELIGHT_AIM_ASSIST` = false, so the TeleOp never looks it up or starts it, and G1 R1
+  does nothing; the AUTO never used it for aiming. The two bullets marked (OFF) below describe
+  code that is still there behind those switches. Don't turn them on unless asked.
+- (OFF) The Limelight re-locates (`MainTeleOp.RELOCALIZE_SEC`, `TurretTracker.poseCorrection`):
   every few seconds, robot standing still and our up CELL in view, the pose's x/y moves part
   of the way to where the camera's own map puts the robot. Never heading. It uses the tags'
   camera-space positions, not MegaTag2, so the Limelight needs no field map. A missing or
   silent Limelight changes nothing.
 - The TeleOp starts odometry from `YessingAuto`'s last pose and turret zero (`PoseStorage`,
   INIT within 60 s of the AUTO), else from the AUTO's start pose with the turret zeroed at INIT.
-- Re-locating by hand, gamepad 1: dpad up = the Limelight's word now, in full
-  (`poseCorrectionNow`); dpad down held 0.5 s = the robot is square in the nearest field
-  corner (x/y only, uses `RobotConstants.ROBOT_HALF_LENGTH_IN/WIDTH_IN`, refused beyond
-  `CORNER_MAX_JUMP_IN`).
-- No aim corrections by default (team, 2026-11-28: "the angle trims are actually messing it
-  up"): `AIM_TRIM_RIGHT_DEG` = 0 and `AIM_DEEPER_IN` = 0; and the team's own `AIM_TRIM_FAR_SIDE_RIGHT_DEG` = 10 (used
-  only when aiming at the CELL that is not our starting one). Otherwise only the driver's G2 right stick
-  trims, and it resets at STOP. Tried and removed that day: 9.4 in deeper, 6.5° left,
-  mirroring it at the other CELL, a separate value past our HIVE. Don't add a default
-  correction back unless asked.
+- Re-locating by hand, gamepad 1: R1 = the Limelight's word now, in full
+  (`poseCorrectionNow`); a D-pad direction tapped = the robot is square against that
+  WALL, in the drive sticks' frame (up = the wall the stick pushed up drives toward: the
+  one opposite our alliance wall unless G1 R2 turned the sticks). One wall per press, a
+  diagonal counts as nothing, and the Limelight's own corrections wait `WALL_TRUST_SEC`
+  after it. Only the coordinate across that wall is set, to the wall plus half the
+  robot (`ROBOT_LENGTH_IN` / `ROBOT_WIDTH_IN`, 18 in); refused beyond `WALL_MAX_JUMP_IN`.
+  Other G1 moves that day: Create / Options = turn sensitivity, Square / Circle = aim trim.
+- No aim corrections (team, 2026-11-29: "it's actually better with no trims"):
+  `AIM_TRIM_RIGHT_DEG` = 0 and `AIM_DEEPER_IN` = 0; only the driver's G1 Square / Circle
+  trims, and it resets at STOP. Every trim tried on 2026-11-28 (9.4 in deeper, 6.5° left,
+  mirrored, past-the-HIVE, 10° right on the far side) was covering for wrong odometry pod
+  offsets; once those, the turret pivot and the start pose were measured, the misses went.
+  Don't add a default correction back unless asked.
 - There is no shooting-on-the-move compensation: it was added and taken out again on
   2026-11-28 at the team's request (it was not trusted). Don't add a lead back unless asked.
-- The Limelight helps the aim (`MainTeleOp.LIMELIGHT_AIM_ASSIST`, `TurretTracker.CAMERA_AIM`):
+- (OFF) The Limelight helps the aim (`MainTeleOp.LIMELIGHT_AIM_ASSIST`, `TurretTracker.CAMERA_AIM`):
   while the camera has our up CELL's opening placed, the turret points at the camera's spot
   for it; without tags it is plain odometry. Distance / RPM always come from odometry.
+- AUTO RPM is the distance table `MainTeleOp.RPM_POINTS` and nothing else. The extra RPM
+  with the turret turned backward was removed on 2026-11-29 at the team's request (it made
+  shots worse). Don't add it back unless asked.
 - Never re-zero the pose in TeleOp: G1 RT only turns the sticks' frame (`driveForward`).
-- Nothing detects a TIP. The CELL aimed at is the one facing the robot (audience CELL from
-  y < 72, far CELL from y > 72, `CELL_BY_SIDE_BAND_IN`); G2 Y flips it by hand.
-- `TURRET_AXIS_OFFSET_FWD_IN/LEFT_IN` are 0 and unmeasured. Values inferred from the team's
-  misses were tried twice on 2026-11-28 (5.0, then 5.5 forward) and both made the aim worse
-  on the robot. Do not infer it again: only a tape-measured value goes there. The same goes
-  for any other aim or RPM correction worked out from reports of misses.
+- `YessingAuto` does not use the Limelight. A TIP check at the first FLOWER (the Limelight
+  read the tag heights; not tipped = back for the first volley again) was added and removed
+  on 2026-11-30 at the team's request. Don't add it back unless asked.
+- `YessingAuto` was rebuilt from scratch on 2026-11-30 at the team's request (same route).
+  Its shooting is the TeleOp's: RPM from `teleopRpm` (the TeleOp's own AUTO RPM lines, nothing
+  added, no fixed RPMs), aim by `TurretTracker` in odometry mode with the TeleOp's settings
+  (`configureTracker`), the TeleOp's flywheel loop and bulk caching. No switches, no boost:
+  the team wants the AUTO to shoot exactly as the TeleOp does. Don't add either back unless
+  asked. After each volley the driver screen keeps the asked RPM and what the wheel did.
+- Nothing detects a TIP in the TeleOp. The CELL aimed at is the one facing the robot (audience CELL from
+  y < 72, far CELL from y > 72, `CELL_BY_SIDE_BAND_IN`). No button flips it (G2 Triangle did until 2026-11-29).
+- Firing, gamepad 2: Cross held = stoppers open, then feeder + intake run; Circle held = tap
+  fire (feeder pulses, `YessingAuto.TAP_ON_SEC` / `TAP_OFF_SEC`) until released; R1 held =
+  feeder out, stoppers open first (half of `STOPPER_OPEN_SEC`).
+- `TURRET_AXIS_OFFSET_FWD_IN` = -1.75: measured by the team on 2026-11-29 (pivot 1.75 in
+  behind the centre of rotation = the tracked point; 4 in behind the middle of the frame, so
+  the frame's middle is 2.25 in ahead of the tracked point, `FRAME_MIDDLE_AHEAD_IN`). Values inferred from misses the day before (+5.0, +5.5) were wrong.
+  Never infer a measurement like this from reports of misses: ask for it.
+- **`docs/biobuzz/MEASUREMENTS.md`** lists every measurement the code needs (where to measure
+  from, which constant it feeds, what the team has given so far). Use it when the team asks
+  what to measure, and update its "Measured" column when they report a value.
 - The camera code is still there behind `USE_LIMELIGHT = true`; don't delete it unless asked.
 
 Tuned PIDF gains saved by the (now deleted) PIDF Tuner live in `/sdcard/FIRST/biobuzz_pidf.txt` on the Control
@@ -174,7 +205,10 @@ Details: brief, section "TEMPORARY: treat the turret as FIXED".
     converts position **and** heading, both directions.
   - The AprilTag pipeline keeps all 16 IDs (MegaTag2 uses them all). Filter to our
     alliance's IDs in code, for aiming and TIP detection only.
-  - Pinpoint pod offsets disagree in the DECODE code and must be measured.
+  - Pinpoint pod offsets were measured by the team on 2026-11-29 (`Constants.java`:
+    forwardPodY -120.65 mm, strafePodX -101.6 mm). Until then the forward pod was 133 mm out,
+    so every tuned position, trim and RPM point from before that date was taken with an
+    odometry that drifted whenever the robot turned.
   - Details: brief, section "Localization (odometry + Limelight)".
 - **Field frame.** Pedro inches, origin at the red-wall/audience corner, +x toward the
   blue wall, +y toward the far wall. The field is **180° rotationally symmetric**:
