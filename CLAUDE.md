@@ -11,8 +11,8 @@ TeleOp is `biobuzz/teleop/MainTeleOp.java`, shown on the Driver Station as
 New code lives in `TeamCode/.../teamcode/biobuzz/`: shared classes at the top level
 (`RobotConstants`, `Robot`, `Localizer`, `Vision`, `ShotSolver`,
 `Aimer`/`ChassisAimer`/`TurretAimer`, `Shooter`, `Feeder`, `Turret`, `TipTracker`,
-`HeadingHold`, `PidfStore`, `Field`, `PoseStorage`), `auto/` (engine `BiobuzzAutoBase` +
-one OpMode per route, poses in `AutoPoses`), `teleop/` (`MainTeleOp`, its turret aiming `TurretTracker`, `ShooterPidfTuner`).
+`HeadingHold`, `PidfStore`, `Field`, `PoseStorage`), `auto/` (`YessingAuto`, the only
+AUTO; `BiobuzzAutoBase` and `AutoPoses` are the old engine, now unused), `teleop/` (`MainTeleOp`, its turret aiming `TurretTracker`, `ShooterPidfTuner`).
 
 **The only TeleOps are "Yessing teleop" (`MainTeleOp`), "BIOBUZZ Shooter PIDF Tuner"
 (`ShooterPidfTuner`) and "Yessing pose finder" (`teleop/PoseFinder`, brought back 2026-11-30
@@ -22,6 +22,11 @@ the `calibration/` OpModes (Shooter Tuning, Localization Test, Vision Check, Tur
 Calibration, Turret PIDF Tuner, Motor Test, PIDF Tuner) and Pedro's `pedroPathing/Tuning.java`
 are in git history at commit 82fb8f7; `ServoCalibration` was never
 committed. Comments and briefs that name them refer to that history. Don't add them back
+unless asked.
+
+**The only AUTO is "Yessing auto" (`auto/YessingAuto`).** The five others (Garden + Flower,
+Hold Still, Preload + Flower, Preload + Garden, Preload + Park) were deleted on 2026-12-01
+at the team's request; they are in git history at commit 30a3d34. Don't add them back
 unless asked.
 
 Off-robot check of the turret lock (limits, flip, tag fallbacks, latency) against a
@@ -45,8 +50,10 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
 - One field frame, the AUTO's: 141.5 in wall to wall (`YessingAuto.FIELD_SIZE_IN`, copied
   into `TurretTracker.FIELD_SIZE_IN`), so the HIVES sit about 70.75, not 72. `Field.java`'s
   144 is not used by the TeleOp.
-- **The Limelight does nothing, anywhere** (team, 2026-11-30: "just don't let limelight do
-  anything", after the robot ran fine with it unplugged). `MainTeleOp.RELOCALIZE_SEC` = 0 and
+- **The Limelight does ONE thing: the AUTO's HIVE check** (team, 2026-12-01: "ONLY for tip
+  detection, no aim assist, no relocalizes ... and ONLY for auto"). In the TeleOp it does
+  nothing (team, 2026-11-30: "just don't let limelight do anything", after the robot ran fine
+  with it unplugged). `MainTeleOp.RELOCALIZE_SEC` = 0 and
   `LIMELIGHT_AIM_ASSIST` = false, so the TeleOp never looks it up or starts it, and G1 R1
   does nothing; the AUTO never used it for aiming. The two bullets marked (OFF) below describe
   code that is still there behind those switches. Don't turn them on unless asked.
@@ -62,8 +69,13 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   WALL, in the drive sticks' frame (up = the wall the stick pushed up drives toward: the
   one opposite our alliance wall unless G1 R2 turned the sticks). One wall per press, a
   diagonal counts as nothing, and the Limelight's own corrections wait `WALL_TRUST_SEC`
-  after it. Only the coordinate across that wall is set, to the wall plus half the
-  robot (`ROBOT_LENGTH_IN` / `ROBOT_WIDTH_IN`, 18 in); refused beyond `WALL_MAX_JUMP_IN`.
+  after it. The coordinate across that wall is set, to the wall plus half the
+  robot (`ROBOT_LENGTH_IN` / `ROBOT_WIDTH_IN`, 18 in). FORCED since 2026-12-01 (team: the
+  button "made no difference"; it is the corner button one wall at a time, because a corner
+  is hard to reach this season): no limit on how far it moves the pose, never refused. The
+  old 12 in limit (`WALL_MAX_JUMP_IN`) is gone; don't add a limit back unless asked.
+  An accepted wall press also sets the HEADING to the nearest quarter turn (team, 2026-12-01).
+  The Limelight still never sets heading.
   Other G1 moves that day: Create / Options = turn sensitivity, Square / Circle = aim trim.
 - No aim corrections (team, 2026-11-29: "it's actually better with no trims"):
   `AIM_TRIM_RIGHT_DEG` = 0 and `AIM_DEEPER_IN` = 0; only the driver's G1 Square / Circle
@@ -80,15 +92,52 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   with the turret turned backward was removed on 2026-11-29 at the team's request (it made
   shots worse). Don't add it back unless asked.
 - Never re-zero the pose in TeleOp: G1 RT only turns the sticks' frame (`driveForward`).
-- `YessingAuto` does not use the Limelight. A TIP check at the first FLOWER (the Limelight
-  read the tag heights; not tipped = back for the first volley again) was added and removed
-  on 2026-11-30 at the team's request. Don't add it back unless asked.
+- `YessingAuto`'s HIVE check (added and removed 2026-11-30, brought back 2026-12-01, each at
+  the team's request): on the run in to the first FLOWER and while it sits there the turret
+  turns the Limelight to the HIVE and `TurretTracker.upCell` reads which CELL is up from the
+  tag heights. Only the latest view counts, and a CELL that still looks up is watched for
+  `TIP_WAIT_SEC` more (a HIVE tips late: adding up everything seen sent it back for nothing).
+  First CELL still up = the first volley did not tip it: back to the start pose,
+  the same volley again, park (`TO_RETRY`, `AIM_RETRY`, `SHOOT_RETRY`; no second FLOWER).
+  No Limelight or no clear view = the normal route. The Limelight never aims and never
+  re-locates in the AUTO, and it is stopped at the AUTO's STOP. Don't widen its use unless asked.
 - `YessingAuto` was rebuilt from scratch on 2026-11-30 at the team's request (same route).
   Its shooting is the TeleOp's: RPM from `teleopRpm` (the TeleOp's own AUTO RPM lines, nothing
   added, no fixed RPMs), aim by `TurretTracker` in odometry mode with the TeleOp's settings
   (`configureTracker`), the TeleOp's flywheel loop and bulk caching. No switches, no boost:
   the team wants the AUTO to shoot exactly as the TeleOp does. Don't add either back unless
   asked. After each volley the driver screen keeps the asked RPM and what the wheel did.
+  (A -25 RPM trim on volleys 2 and 3 was added and removed on 2026-12-01: the overs it was
+  for came from a nearly dead battery. Check the battery before changing RPM for misses.)
+  The feeder is off while it aims for volleys 2 and 3, as the TeleOp's is before Cross (team,
+  2026-12-01: "make the auto and teleop shooting identical"); it still runs on the drives.
+  Volley 1 is NOT fired against the wall: the wheel spins up at the start pose, the robot
+  drives `FIRST_VOLLEY_FORWARD_IN` (6 in) forward and shoots from there (team, 2026-12-01:
+  touching the wall the shot is not accurate, 6 in forward it is). The HIVE-check retry
+  shoots from the same spot.
+  All volleys take their RPM from the TeleOp's table. (Volley 1 was a fixed 2315 for part of
+  2026-12-01; the team went back to the table the same day.)
+  Every volley waits for the wheel to be steady: every reading within `RPM_TOLERANCE` and
+  the quarter-second average within `RPM_AVG_TOLERANCE`, for `RPM_STABLE_SEC` (0.3 s) without
+  a break (team, 2026-12-01); else it fires at `ARRIVED_READY_TIMEOUT_SEC` /
+  `READY_TIMEOUT_SEC` and the Volley line says so. Volley 1's extra second of spin-up is gone
+  (team, same day). While it waits for volley 1 the AUTO moves what the flywheel loop is
+  ASKED for until the wheel's average reading sits on the AUTO RPM for that distance
+  (`FIRST_VOLLEY_NUDGE`): the loop parks the wheel above its target (the team saw ~2400 for
+  2315; the hub reads in 43 RPM steps). Volleys 2 and 3 are consistent as they are (team):
+  don't change them unless asked.
+  As the stoppers open for a volley the AUTO's feeder runs backward for
+  `STOPPER_BACK_PULSE_SEC` (0.1 s; a trial the team asked for on 2026-12-01, AUTO only).
+  All three volleys are plain hold fire for `SHOOT_SEC` (team, 2026-12-01, after trying tap
+  fire on the third, then on the first, and a feeder that waited for the wheel between
+  balls). Don't add tap fire or the waiting back unless asked.
+- The AUTO's flywheel loop, and only the AUTO's, has a power ceiling near the target:
+  `YessingAuto.SHOOTER_SOFT_EXTRA` (0.08) / `SHOOTER_SOFT_RPM` (team, 2026-12-01, for the
+  third ball of a volley going over). Volleys 2 and 3 only: the team had it taken off
+  volley 1 (and its retry) the same day. It is the one difference between the AUTO's loop and
+  the TeleOp's. The TeleOp and the tuner must NOT have it ("teleop it was perfect"): don't
+  add it there unless asked. Its numbers came from a model, not the robot. The tuned gains
+  were never changed.
 - Nothing detects a TIP in the TeleOp. The CELL aimed at is the one facing the robot (audience CELL from
   y < 72, far CELL from y > 72, `CELL_BY_SIDE_BAND_IN`). No button flips it (G2 Triangle did until 2026-11-29).
 - Firing, gamepad 2: Cross held = stoppers open, then feeder + intake run; Circle held = tap

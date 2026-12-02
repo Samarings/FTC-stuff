@@ -7,6 +7,8 @@ import com.pedropathing.geometry.BezierLine;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.PathBuilder;
 import com.pedropathing.paths.PathChain;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -29,27 +31,46 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
  * TeleOp's own code (the version before had fixed RPMs and switches, and its RPM was not trusted).
  *
  * <ol>
- *   <li>At the start pose: volley of the pre-load.</li>
+ *   <li>At the start pose the wheel spins up; then the robot drives {@link #FIRST_VOLLEY_FORWARD_IN}
+ *       forward, off the wall, and fires the pre-load from there (team, 2026-12-01: against
+ *       the wall the shot is not accurate, 6 in forward it is).</li>
  *   <li>First FLOWER, an L: straight ahead until level with it, spin, straight in at full
  *       power. Wait {@link #FLOWER_SEC} there, intaking.</li>
  *   <li>Straight back out of the FLOWER, then an arc to the shooting pose. Second volley.</li>
  *   <li>Second FLOWER (far wall): straight forward away from the wall, a U-turn on the spot,
  *       then across and straight into it. Wait {@link #FLOWER_2_SEC}, the shovel bobbing.</li>
- *   <li>An arc back to the shooting pose. Third volley (tap fire).</li>
+ *   <li>Back to the shooting pose the way it came, in reverse (team, 2026-12-01): backward out
+ *       along the run in, the U-turn back, then backward up the lane, stopping at the shooting
+ *       pose as it does coming from the first FLOWER. The intake runs the whole way: backing up
+ *       and stopping lets a last ball that has not gone in drop in. Third volley.</li>
  *   <li>An arc to the park pose, backing into the wall; turret back to 0 for the TeleOp.</li>
  * </ol>
  *
  * SHOOTING IS "YESSING TELEOP"'S, NOT A COPY WITH ITS OWN NUMBERS:
  * <ul>
  *   <li>RPM: {@link #teleopRpm}, the TeleOp's own lines, from the odometry distance to the
- *       opening. No fixed RPMs and nothing added.</li>
+ *       opening, for all three volleys. No fixed RPMs and nothing added. (The first volley
+ *       was a fixed 2315 for part of 2026-12-01; back to the table at the team's request.)</li>
  *   <li>Aim: the same {@link TurretTracker}, given the same settings the TeleOp gives it
  *       ({@link #configureTracker}), aiming by odometry alone. No Limelight.</li>
  *   <li>Flywheel loop: {@link #updateShooter}, MainTeleOp.updateShooter line for line, with
- *       the hubs read the same way (bulk caching, see init).</li>
- *   <li>Volley: stoppers open, then feeder + intake, as the TeleOp's Cross (third: Circle).</li>
+ *       the hubs read the same way (bulk caching, see init). One addition the TeleOp does not
+ *       have: the power ceiling near the target, {@link #SHOOTER_SOFT_EXTRA}.</li>
+ *   <li>Volley: stoppers open, then feeder + intake, as the TeleOp's Cross.</li>
  * </ul>
+ * All three volleys are plain hold fire (team, 2026-12-01; the first was tap fire again for
+ * a run that day). The feeder does not wait for the wheel between balls (it did for a few
+ * runs that day; taken out again).
  * After each volley the driver screen keeps what the wheel was asked for and what it did.
+ *
+ * HIVE CHECK (team, 2026-12-01; the only thing the Limelight does, and only in this AUTO): the
+ * second and third volleys go into the far CELL, which is only up once the HIVE has tipped.
+ * If the first volley did not tip it, those balls are wasted. So on the run in to the first
+ * FLOWER and while it sits there the turret turns the Limelight to the HIVE; if the CELL the
+ * first volley went into is still up, the robot goes back to where it started, shoots that
+ * CELL again the same way and parks (no second FLOWER). No Limelight, or no clear view: the
+ * normal route. A HIVE takes time to tip, so only the LATEST view counts, and a CELL that
+ * still looks up when the stop is over is watched for {@link #TIP_WAIT_SEC} more first. The Limelight is never used to aim or to re-locate.
  *
  * Poses are written for RED and turned 180 deg for BLUE (INIT: gamepad 1 X = BLUE, B = RED).
  * Servo positions, motor directions, flywheel and turret gains all come from
@@ -71,6 +92,12 @@ public class YessingAuto extends OpMode {
 
     /** Start = first volley: back on the audience wall, facing the far wall. Also the TeleOp's start. */
     public static double START_X = 31.3, START_Y = 6.75, START_HEADING_DEG = 90;
+    /**
+     * The first volley is fired this far FORWARD of the start pose, not against the wall
+     * (team, 2026-12-01). The wheel is spun up at the wall for the RPM of that spot, then the
+     * robot drives there and shoots. The retry after a failed HIVE check shoots from the same spot.
+     */
+    public static double FIRST_VOLLEY_FORWARD_IN = 6;
     /** First FLOWER (red wall): straight ahead from the start until level with it, spin to this heading, straight in. */
     public static double FLOWER_X = 15.2, FLOWER_Y = 45.6, FLOWER_HEADING_DEG = 180;
     /** Full power on the last leg into a FLOWER (no slowing for the end), to knock the POLLEN out. */
@@ -102,11 +129,6 @@ public class YessingAuto extends OpMode {
     /** The point the arc from the shooting pose to the park pose bends toward. */
     public static double TO_PARK_CONTROL_X = 20, TO_PARK_CONTROL_Y = 118;
     /**
-     * The point the arc from the second FLOWER back to the shooting pose bends toward: away from
-     * the far wall, so the robot (shovel down) has room to turn round on the way.
-     */
-    public static double BACK_TO_SHOOT_CONTROL_X = 29.5, BACK_TO_SHOOT_CONTROL_Y = 105;
-    /**
      * Second FLOWER, on the far wall. From the shooting pose the robot drives straight FORWARD
      * (away from the far wall, no turning: the wall and this FLOWER are right behind it there)
      * to y = FLOWER_2_RUNUP_Y, makes a U-turn on the spot to this heading, then runs at the
@@ -131,23 +153,39 @@ public class YessingAuto extends OpMode {
     public static double WALL_CLEARANCE_IN = 0.5;
 
     // ------------------------------------------------------------------ timing
-    /** How long the feeder + intake run for each volley, after the stoppers have opened (team, 2026-11-30: 2 s, all three). */
-    public static double SHOOT_SEC = 2.0;
+    /** How long the feeder + intake run for each volley, after the stoppers have opened (team: 2 s on 2026-11-30, 1.5 on 2026-12-01; all three). */
+    public static double SHOOT_SEC = 1.5;
+    // (The first volley's extra second of spin-up, FIRST_VOLLEY_SPIN_EXTRA_SEC, was taken out on
+    // 2026-12-01 at the team's request: the wheel sat ABOVE the asked RPM however long it was
+    // given. See FIRST_VOLLEY_NUDGE.)
     /**
-     * First volley only: once the wheel is up to speed it is given this much longer before the
-     * stoppers open (team, 2026-11-30). It has only just been started from rest.
+     * First volley only. The TeleOp's flywheel loop holds the wheel a little ABOVE what it is
+     * asked for (the team saw about 2400 on the screen for 2315): the hub reports speed in
+     * steps of 43 RPM, the loop is at feedforward power on the step at the target and only
+     * cuts power one step up, so the wheel parks between those two steps. Waiting does not
+     * change that. So while it waits for the first volley, what the loop is ASKED for is moved,
+     * this many RPM per RPM of error per second, until the wheel's AVERAGE reading sits on
+     * the AUTO RPM for that distance; then it is held there for the volley. The loop itself and its gains
+     * are the TeleOp's, untouched. At most FIRST_VOLLEY_NUDGE_MAX RPM either way.
+     * From a model of the loop, not from the robot. 0 = no nudge.
      */
-    public static double FIRST_VOLLEY_SPIN_EXTRA_SEC = 1.0;
+    public static double FIRST_VOLLEY_NUDGE = 2.0, FIRST_VOLLEY_NUDGE_MAX = 80;
     /**
      * Tap fire: the feeder runs this long, then rests this long, and so on, so the flywheel
-     * gets back up to speed between balls. Used by the third volley here and by the TeleOp's
-     * G2 Circle. Rest of 0 = feed without stopping.
+     * gets back up to speed between balls. The TeleOp's G2 Circle. (No volley here uses it
+     * since 2026-12-01.)
      */
     public static double TAP_ON_SEC = 0.1, TAP_OFF_SEC = 0.1;
+    /**
+     * As the stoppers start to open for a volley the feeder runs BACKWARD for this long (at the
+     * TeleOp's feeder-out power), to take the balls' weight off them; then it is off for the
+     * rest of STOPPER_OPEN_SEC, as before. AUTO only; a trial (team, 2026-12-01). 0 = no pulse.
+     */
+    public static double STOPPER_BACK_PULSE_SEC = 0.1;
     /** The third volley lasts this much longer than the others (was 0.5 until every volley became 2 s). */
     public static double SHOOT_3_EXTRA_SEC = 0;
-    /** How long to sit at the first / second FLOWER intaking after the hit (team, 2026-11-30: 0.5, then 1.5 the same day). */
-    public static double FLOWER_SEC = 1.5, FLOWER_2_SEC = 1.5;
+    /** How long to sit at the first / second FLOWER intaking after the hit (team: 0.5, then 1.5 on 2026-11-30; 1.0 on 2026-12-01). */
+    public static double FLOWER_SEC = 1.0, FLOWER_2_SEC = 1.25; // (second: +0.25 the same day)
     /**
      * Second FLOWER only: while it sits there the shovel bobs, up by this many degrees and down
      * again, each for the stroke time, for the shake time in all; then it stays down.
@@ -159,6 +197,7 @@ public class YessingAuto extends OpMode {
     /**
      * On a drive the intake keeps going only this long after setting off: left running with
      * balls on board it tosses the bottom one out upwards. The feeder is not affected.
+     * (Not on the way back from the second FLOWER: there it runs until the shooting pose.)
      */
     public static double INTAKE_AFTER_MOVING_SEC = 0.9;
     /** Keep intake + feeder running on the way back from the first FLOWER (stoppers closed). */
@@ -167,8 +206,14 @@ public class YessingAuto extends OpMode {
     public static double TURN_TOLERANCE_DEG = 4.0;
     /** "Ready to shoot": the wheel within this many RPM of what was asked, the turret within this many degrees. */
     public static double RPM_TOLERANCE = 60, TURRET_TOLERANCE_DEG = 2.0;
+    /**
+     * ... and the wheel's AVERAGE speed over the last quarter second or so within this many
+     * RPM. (The hub reports speed in steps of 43 RPM, so single readings hop about even on a
+     * steady wheel; the average says whether it is really sitting on the asked RPM.)
+     */
+    public static double RPM_AVG_TOLERANCE = 25;
     /** Give up waiting and carry on after this long (seconds): the first volley's spin-up + aim, and each drive. */
-    public static double READY_TIMEOUT_SEC = 3.0, DRIVE_TIMEOUT_SEC = 7.0;
+    public static double READY_TIMEOUT_SEC = 4.0, DRIVE_TIMEOUT_SEC = 7.0;
     /**
      * No pauses between motions (team, 2026-11-30: "it pauses way too much").
      * A drive counts as finished this close to its end point (and facing the right way): the
@@ -176,14 +221,49 @@ public class YessingAuto extends OpMode {
      */
     public static double ARRIVE_IN = 2.0;
     /**
-     * Volleys two and three: the wheel and turret were set for the shooting pose on the way,
-     * so the volley starts as soon as the robot has stopped with both in tolerance, and after
-     * this long at the latest. (It used to need them steady for a moment, up to READY_TIMEOUT_SEC.)
+     * Every volley waits for the wheel to be STEADY (team, 2026-12-01: "wait for RPM to
+     * stabilize before shots"): within RPM_TOLERANCE of the asked RPM for this long without a
+     * break, with the turret on target and, after a drive, the robot stopped. One reading out
+     * of tolerance starts the count again.
      */
-    public static double ARRIVED_READY_TIMEOUT_SEC = 0.75;
+    public static double RPM_STABLE_SEC = 0.3;
+    /**
+     * Volleys two and three: the wheel and turret were set for the shooting pose on the way,
+     * so they are usually steady soon after the robot stops. If they never are, the volley
+     * starts anyway after this long. (0.75 while a single in-tolerance reading was enough.)
+     */
+    public static double ARRIVED_READY_TIMEOUT_SEC = 1.5;
 
-    private enum Step { AIM_1, SHOOT_1, TO_FLOWER, TURN_FLOWER, INTO_FLOWER, AT_FLOWER, TO_SHOOT, AIM_2, SHOOT_2,
-        TO_FLOWER_2, TURN_FLOWER_2, INTO_FLOWER_2, AT_FLOWER_2, TO_SHOOT_3, AIM_3, SHOOT_3, TO_PARK, DONE }
+    /**
+     * AUTO ONLY, AND ONLY VOLLEYS TWO AND THREE (team, 2026-12-01: taken out and asked for
+     * again the same day, for the AUTO alone; then taken off the first volley, which runs the
+     * TeleOp's loop exactly, as does its retry after a failed HIVE check). The most power the flywheel loop may ask
+     * for is the feedforward + SHOOTER_SOFT_EXTRA + 1.0 for every SHOOTER_SOFT_RPM the wheel
+     * is below the target. A ball's dip still gets a hard push, but the push eases off as the
+     * wheel nears the target, where the TeleOp's loop is at full power until the reading
+     * (about 50 ms old) says "there". From rest it is full power until about 190 RPM short.
+     * The numbers come from a model of the loop, NOT from the robot.
+     * SHOOTER_SOFT_EXTRA = 1 takes the limit away: the TeleOp's loop exactly.
+     */
+    public static double SHOOTER_SOFT_EXTRA = 0.08, SHOOTER_SOFT_RPM = 400.0;
+    /**
+     * HIVE check: "still up" means the Limelight has seen the first CELL up for at least this
+     * long without a break, right up to now. One sighting of it down ends that for good.
+     * (Until 2026-12-01 it added up everything seen since the run in began: the HIVE tipped
+     * late, the time before the tip outweighed the time after, and the robot went back for
+     * nothing.)
+     */
+    public static double TIP_CHECK_MIN_SEC = 0.3;
+    /**
+     * A HIVE takes time to tip. If the first CELL still looks up when the stop at the FLOWER
+     * is over, the robot stays and keeps looking this much longer before it goes back; it
+     * leaves on the normal route the moment the CELL is seen down, or no longer seen up.
+     */
+    public static double TIP_WAIT_SEC = 1.0;
+
+    private enum Step { SPIN_1, TO_SHOOT_1, AIM_1, SHOOT_1, TO_FLOWER, TURN_FLOWER, INTO_FLOWER, AT_FLOWER, TO_SHOOT, AIM_2, SHOOT_2,
+        TO_FLOWER_2, TURN_FLOWER_2, INTO_FLOWER_2, AT_FLOWER_2, BACK_OUT_2, TURN_SHOOT_3, TO_SHOOT_3, AIM_3, SHOOT_3, TO_PARK, DONE,
+        TO_RETRY, AIM_RETRY, SHOOT_RETRY } // the first volley again, when the HIVE did not tip
 
     private Follower follower;
     private DcMotorEx shooter, turret;
@@ -193,12 +273,17 @@ public class YessingAuto extends OpMode {
     private int turretZeroTicks, turretSign = 1;
 
     private boolean blue = false;
-    private Step step = Step.AIM_1;
-    private double stepStart = 0, lastSec = 0, readySince = Double.NaN, readyAt = Double.NaN, stillSince = Double.NaN;
+    private Step step = Step.SPIN_1;
+    private double stepStart = 0, lastSec = 0, readySince = Double.NaN, stillSince = Double.NaN;
     private double stepX = 0, stepY = 0; // where the robot was when the step began
-    private Pose start, flower, shoot, flower2, park, corner, uTurn;
+    private Pose start, shoot1, flower, shoot, flower2, park, corner, uTurn, retry;
+    private Limelight3A limelight; // only for the HIVE check; null = not found, the normal route
+    private double upSince = Double.NaN, upLast = 0; // HIVE check: the first CELL seen up, without a break, since / last at
+    private boolean tippedSeen = false;
+    private boolean retried = false;
+    private String tipNote = "not looked yet";
     private Pose driveTarget; // where the drive in progress ends; null = no early finish (turns, the FLOWER runs, park)
-    private PathChain toFlower, intoFlower, toShoot, toFlower2, intoFlower2, backToShoot, toPark;
+    private PathChain toFlower, intoFlower, toShoot, toFlower2, intoFlower2, outOfFlower2, backToShoot, toPark, toRetry, toParkRetry, toShoot1;
     /** Notes on poses that had to be moved off a wall, for the driver screen. */
     private final StringBuilder moved = new StringBuilder();
 
@@ -209,12 +294,15 @@ public class YessingAuto extends OpMode {
     private double plannedDistIn = Double.NaN; // not following: the distance from the pose it is driving to
 
     // ---- flywheel loop state (MainTeleOp.updateShooter)
-    private double shooterTarget = 0, shooterMeasured = 0, shooterPower = 0;
+    private double shooterTarget = 0, shooterMeasured = 0, shooterPower = 0, shooterAvg = 0; // (Avg: for "steady" and the nudge, not the loop)
+    private double shooterWanted = 0, rpmNudge = 0; // what the wheel should do; shooterTarget = what the loop is asked for (first volley: + rpmNudge)
     private double shooterIntegral = 0, lastShooterError = 0, kickUntil = -1;
 
     // ---- what each volley did, kept on the driver screen
     private final double[] askedRpm = {Double.NaN, Double.NaN, Double.NaN}, rpmAtFeed = {Double.NaN, Double.NaN, Double.NaN},
-            lowestRpm = {Double.NaN, Double.NaN, Double.NaN}, volleyDistIn = {Double.NaN, Double.NaN, Double.NaN};
+            lowestRpm = {Double.NaN, Double.NaN, Double.NaN}, volleyDistIn = {Double.NaN, Double.NaN, Double.NaN},
+            highestRpm = {Double.NaN, Double.NaN, Double.NaN}, aimSec = {Double.NaN, Double.NaN, Double.NaN};
+    private final boolean[] firedSteady = new boolean[3];
 
     // ================================================================== INIT
 
@@ -257,6 +345,13 @@ public class YessingAuto extends OpMode {
         feeder.setPower(0);
         intake.setPower(0);
         turret.setPower(0);
+        try {
+            limelight = hardwareMap.get(Limelight3A.class, MainTeleOp.LIMELIGHT_NAME);
+            limelight.pipelineSwitch(0);
+            limelight.start();
+        } catch (RuntimeException e) {
+            limelight = null; // not in the configuration, or not answering: no HIVE check
+        }
         telemetry.addLine("INIT: G1 X = BLUE, B = RED. Turret must be at its forward home now.");
         telemetry.update();
     }
@@ -266,8 +361,9 @@ public class YessingAuto extends OpMode {
         if (gamepad1.x) blue = true;
         if (gamepad1.b) blue = false;
         telemetry.addData("Alliance", blue ? "BLUE" : "RED");
+        telemetry.addData("HIVE check", limelight == null ? "NO LIMELIGHT FOUND: normal route, no check" : "on (Limelight)");
         // Before START: the RPM each volley will ask for, worked out exactly as it will be in the run.
-        double d1 = toOpening(forAlliance(START_X, START_Y, START_HEADING_DEG), true)[1];
+        double d1 = toOpening(firstVolleyPose(), true)[1];
         double d2 = toOpening(forAlliance(SHOOT_X, SHOOT_Y, SHOOT_HEADING_DEG), false)[1];
         telemetry.addData("AUTO RPM (the TeleOp's)", "volley 1: %.0f at %.1f in   volleys 2, 3: %.0f at %.1f in",
                 teleopRpm(d1), d1, teleopRpm(d2), d2);
@@ -300,13 +396,23 @@ public class YessingAuto extends OpMode {
     private double redX(Pose p) { return blue ? FIELD_SIZE_IN - p.getX() : p.getX(); }
     private double redY(Pose p) { return blue ? FIELD_SIZE_IN - p.getY() : p.getY(); }
 
+    /** Where the first volley is fired from: FIRST_VOLLEY_FORWARD_IN ahead of the start pose, the way the robot faces. */
+    private Pose firstVolleyPose() {
+        double h = Math.toRadians(START_HEADING_DEG);
+        return forAlliance(START_X + FIRST_VOLLEY_FORWARD_IN * Math.cos(h), START_Y + FIRST_VOLLEY_FORWARD_IN * Math.sin(h), START_HEADING_DEG);
+    }
+
     private void buildPaths() {
         double ram = FLOWER_FULL_SPEED ? FLOWER_RAM_PAST_IN : 0;
 
         // ---- first FLOWER, an L: straight ahead until level with it, (spin,) straight in.
         corner = forAlliance(START_X, redY(flower), START_HEADING_DEG);
+        toShoot1 = follower.pathBuilder()
+                .addPath(new BezierLine(start, shoot1))
+                .setConstantHeadingInterpolation(start.getHeading())
+                .build();
         toFlower = follower.pathBuilder()
-                .addPath(new BezierLine(start, corner))
+                .addPath(new BezierLine(shoot1, corner))
                 .setConstantHeadingInterpolation(start.getHeading())
                 .build();
         double legX = redX(flower) - START_X; // which way the run in goes along x (red)
@@ -326,6 +432,21 @@ public class YessingAuto extends OpMode {
                 .setLinearHeadingInterpolation(flower.getHeading(), shoot.getHeading())
                 .build();
 
+        // ---- only when the HIVE check says the first volley did not tip it: straight back out of
+        // the FLOWER, round into the lane the robot came up, turning to face the far wall, to
+        // the spot the first volley was fired from (FIRST_VOLLEY_FORWARD_IN off the wall) ...
+        toRetry = follower.pathBuilder()
+                .addPath(new BezierLine(flower, backOut))
+                .setConstantHeadingInterpolation(flower.getHeading())
+                .addPath(new BezierCurve(backOut, corner, retry))
+                .setLinearHeadingInterpolation(flower.getHeading(), retry.getHeading(), 0.8)
+                .build();
+        // ... and from there to the park pose: up the same lane, then in to the wall.
+        toParkRetry = follower.pathBuilder()
+                .addPath(new BezierCurve(retry, forAlliance(START_X, PARK_Y, 0), park))
+                .setLinearHeadingInterpolation(retry.getHeading(), park.getHeading(), 0.8)
+                .build();
+
         // ---- second FLOWER: forward down the shooting pose's lane, (U-turn,) one curve across and in.
         uTurn = forAlliance(redX(shoot), FLOWER_2_RUNUP_Y, SHOOT_HEADING_DEG);
         toFlower2 = follower.pathBuilder()
@@ -339,10 +460,16 @@ public class YessingAuto extends OpMode {
         if (FLOWER_FULL_SPEED) in2.setNoDeceleration();
         intoFlower2 = in2.build();
 
-        // ---- back to the shooting pose: an arc away from the far wall, turning round on the way.
+        // ---- back to the shooting pose: the way it came, in reverse. Backward along the run in
+        // to the U-turn point, (the U-turn back,) backward up the lane, slowing for the end as
+        // the drive from the first FLOWER does.
+        outOfFlower2 = follower.pathBuilder()
+                .addPath(new BezierCurve(flower2, forAlliance(redX(flower2), FLOWER_2_RUNUP_Y, 0), uTurn))
+                .setConstantHeadingInterpolation(flower2.getHeading())
+                .build();
         backToShoot = follower.pathBuilder()
-                .addPath(new BezierCurve(flower2, forAlliance(BACK_TO_SHOOT_CONTROL_X, BACK_TO_SHOOT_CONTROL_Y, 0), shoot))
-                .setLinearHeadingInterpolation(flower2.getHeading(), shoot.getHeading())
+                .addPath(new BezierLine(uTurn, shoot))
+                .setConstantHeadingInterpolation(shoot.getHeading())
                 .build();
 
         // ---- park: an arc, turned before the wall is in a corner's reach.
@@ -362,13 +489,15 @@ public class YessingAuto extends OpMode {
         shoot = reachable("SHOOT", SHOOT_X, SHOOT_Y, SHOOT_HEADING_DEG);
         flower2 = reachable("FLOWER 2", FLOWER_2_X, FLOWER_2_Y, FLOWER_2_HEADING_DEG);
         park = forAlliance(PARK_X, PARK_Y, PARK_HEADING_DEG); // meant to end against the wall
+        shoot1 = firstVolleyPose();
+        retry = shoot1; // the first volley again, from the same spot (HIVE check)
         follower.setStartingPose(start);
         if (POSES_SET) buildPaths();
         configureTracker();
         turretControl.setAuto(true);
         shooterOn = true;
         lastSec = getRuntime();
-        enter(Step.AIM_1);
+        enter(Step.SPIN_1);
     }
 
     // ================================================================== shooting, the TeleOp's way
@@ -399,6 +528,11 @@ public class YessingAuto extends OpMode {
         TurretTracker.AXIS_FWD_IN = MainTeleOp.TURRET_AXIS_OFFSET_FWD_IN;
         TurretTracker.AXIS_LEFT_IN = MainTeleOp.TURRET_AXIS_OFFSET_LEFT_IN;
         TurretTracker.AIM_DEEPER_IN = MainTeleOp.AIM_DEEPER_IN;
+        // The camera's place and the tag heights, for the HIVE check only (TurretTracker.upCell).
+        TurretTracker.CAMERA_HEIGHT_IN = MainTeleOp.CAMERA_HEIGHT_IN;
+        TurretTracker.CAMERA_PITCH_DEG = MainTeleOp.CAMERA_PITCH_DEG;
+        TurretTracker.TAG_HEIGHT_UP_IN = MainTeleOp.TAG_HEIGHT_UP_IN;
+        TurretTracker.TAG_HEIGHT_DOWN_IN = MainTeleOp.TAG_HEIGHT_DOWN_IN;
     }
 
     /**
@@ -412,10 +546,11 @@ public class YessingAuto extends OpMode {
         return Range.clip(rpm, 0, MainTeleOp.SHOOTER_MAX_RPM);
     }
 
-    /** MainTeleOp.updateShooter, line for line (the TeleOp's idle is off here: the wheel is on or stopped). */
+    /** MainTeleOp.updateShooter, line for line, plus SHOOTER_SOFT_EXTRA (the TeleOp's idle is off here: the wheel is on or stopped). */
     private void updateShooter(double now, double dt) {
         double ticksPerSec = shooter.getVelocity(); // read once: a second read is a second trip to the hub
         shooterMeasured = ticksPerSec * 60.0 / MainTeleOp.SHOOTER_TICKS_PER_REV;
+        shooterAvg += Range.clip(dt / 0.25, 0, 1) * (shooterMeasured - shooterAvg);
         if (shooterOn && shooterTarget > 0) {
             if (kickUntil < 0) {
                 kickUntil = now + MainTeleOp.SHOOTER_KICK_SEC;
@@ -429,7 +564,10 @@ public class YessingAuto extends OpMode {
                 double p = MainTeleOp.SHOOTER_F * ticksTarget + MainTeleOp.SHOOTER_P * err
                         + MainTeleOp.SHOOTER_D * (err - lastShooterError) / dt;
                 shooterIntegral = Range.clip(shooterIntegral + err * dt, -5000, 5000);
-                shooterPower = Range.clip(p + MainTeleOp.SHOOTER_I * shooterIntegral, 0, 1);
+                // The AUTO's power ceiling: volleys two and three only (firstCell = the first volley, and its retry).
+                shooterPower = Range.clip(p + MainTeleOp.SHOOTER_I * shooterIntegral, 0, firstCell ? 1 : Range.clip(
+                        MainTeleOp.SHOOTER_F * ticksTarget + SHOOTER_SOFT_EXTRA
+                                + Math.max(0.0, shooterTarget - shooterMeasured) / Math.max(1.0, SHOOTER_SOFT_RPM), 0, 1));
             }
             lastShooterError = err;
             // No speed reading (dead encoder, or a ball holding the wheel): no blind full-power
@@ -486,10 +624,11 @@ public class YessingAuto extends OpMode {
 
     private static boolean intakeOn(Step s, double inStep) {
         switch (s) {
-            case SHOOT_1: case SHOOT_2: case SHOOT_3:
+            case SHOOT_1: case SHOOT_2: case SHOOT_3: case SHOOT_RETRY:
             case INTO_FLOWER: case AT_FLOWER: case INTO_FLOWER_2: case AT_FLOWER_2:
+            case BACK_OUT_2: case TURN_SHOOT_3: case TO_SHOOT_3: // all the way back from the second FLOWER
                 return true;
-            case TO_FLOWER: case TO_SHOOT: case TO_FLOWER_2: case TO_SHOOT_3: case TO_PARK:
+            case TO_FLOWER: case TO_SHOOT: case TO_FLOWER_2: case TO_PARK: case TO_RETRY:
                 return inStep < INTAKE_AFTER_MOVING_SEC;
             default:
                 return false; // aiming, spinning, parked
@@ -502,28 +641,75 @@ public class YessingAuto extends OpMode {
         return Math.abs(off) < TURN_TOLERANCE_DEG;
     }
 
+    /** Turret angle, counter-clockwise from the robot's front, that points the camera at the middle of our HIVE from this pose. */
+    private double hiveCcwDeg(Pose from) {
+        Pose hive = forAlliance(TurretTracker.HIVE_X_RED_IN + 0.5 * (FIELD_SIZE_IN - 144.0), 0.5 * FIELD_SIZE_IN, 0);
+        double rad = Math.atan2(hive.getY() - from.getY(), hive.getX() - from.getX()) - from.getHeading();
+        return Math.toDegrees(Math.atan2(Math.sin(rad), Math.cos(rad)));
+    }
+
+    /** Which CELL of our HIVE the Limelight sees up right now: 0 audience, 1 far, -1 no word (or no Limelight). */
+    private int hiveUpCell() {
+        if (limelight == null) return -1;
+        try {
+            LLResult result = limelight.getLatestResult();
+            if (result == null || result.getStaleness() > 350) return -1; // an old picture
+            TurretTracker.Tag[] tags = MainTeleOp.tagsOf(result);
+            // Which way up the camera is: the tracker's own rule (TurretTracker.syncConfig).
+            boolean upright = MainTeleOp.TURRET_ODOM_SIGN == 0 || MainTeleOp.AUTO_AIM_DIRECTION * MainTeleOp.TURRET_ODOM_SIGN > 0;
+            return tags == null ? -1 : TurretTracker.upCell(tags, blue, upright);
+        } catch (RuntimeException e) {
+            return -1; // the camera must never stop the AUTO
+        }
+    }
+
+    /** HIVE check, each loop: is the CELL the first volley went into (red: audience, blue: far) up in this picture? */
+    private void watchHive(double now) {
+        int up = hiveUpCell();
+        if (up == (blue ? 1 : 0)) {
+            if (Double.isNaN(upSince)) upSince = now;
+            upLast = now;
+        } else if (up >= 0) { // seen down: it has tipped
+            upSince = Double.NaN;
+            tippedSeen = true;
+        }
+    }
+
+    /** HIVE check: the first CELL has been seen up for TIP_CHECK_MIN_SEC without a break, and in the last quarter second. */
+    private boolean hiveStillUp(double now) {
+        return !Double.isNaN(upSince) && now - upSince >= TIP_CHECK_MIN_SEC && now - upLast <= 0.25;
+    }
+
     private void enter(Step next) {
         step = next;
         stepStart = getRuntime();
         stepX = follower.getPose().getX();
         stepY = follower.getPose().getY();
         readySince = Double.NaN;
-        readyAt = Double.NaN;
         stillSince = Double.NaN;
         driveTarget = next == Step.TO_FLOWER ? corner : next == Step.TO_SHOOT || next == Step.TO_SHOOT_3 ? shoot
-                : next == Step.TO_FLOWER_2 ? uTurn : null;
+                : next == Step.TO_FLOWER_2 ? uTurn : next == Step.TO_RETRY ? retry : next == Step.TO_SHOOT_1 ? shoot1
+                : next == Step.BACK_OUT_2 ? new Pose(uTurn.getX(), uTurn.getY(), flower2.getHeading()) : null;
         switch (next) {
+            case SPIN_1:
+                aim(true, shoot1, false); // at the wall: wheel and turret set for the spot it will shoot from
+                setFeed(0, 0, false);
+                break;
+            case TO_SHOOT_1:
+                if (POSES_SET) follower.followPath(toShoot1, true);
+                break;
             case AIM_1:
-                aim(true, start, true);
+                aim(true, shoot1, true);
                 setFeed(0, 0, false);
                 break;
             case SHOOT_1:
             case SHOOT_2:
             case SHOOT_3:
+            case SHOOT_RETRY:
                 setFeed(0, 0, true); // the TeleOp's Cross: stoppers first, loop() starts the feed STOPPER_OPEN_SEC later
                 break;
             case TO_FLOWER:
-                aim(true, start, false); // stop following: the turret stays where the volley was aimed
+                aim(true, shoot1, false); // stop following: the turret stays where the volley was aimed
                 setShovel(shovelDown() - FLOWER_1_SHOVEL_UP_DEG);
                 setFeed(1.0, 1.0, false);
                 if (POSES_SET) follower.followPath(toFlower, true);
@@ -532,7 +718,21 @@ public class YessingAuto extends OpMode {
                 if (POSES_SET) follower.turnTo(flower.getHeading());
                 break;
             case INTO_FLOWER:
+                // HIVE check: the camera rides on the turret, so turn it to the HIVE now and start the tally.
+                if (limelight != null) turretControl.holdAngle(turretCcw(hiveCcwDeg(flower)));
+                upSince = Double.NaN;
+                tippedSeen = false;
                 if (POSES_SET) follower.followPath(intoFlower, true);
+                break;
+            case TO_RETRY:
+                retried = true;
+                aim(true, retry, false); // the first volley's CELL again, turret and wheel set on the way
+                setFeed(INTAKE_ON_RETURN ? 1.0 : 0.0, INTAKE_ON_RETURN ? 1.0 : 0.0, false);
+                if (POSES_SET) follower.followPath(toRetry, true);
+                break;
+            case AIM_RETRY:
+                aim(true, retry, true);
+                setFeed(0, 0, false);
                 break;
             case AT_FLOWER:
                 setFeed(1.0, 1.0, false);
@@ -545,7 +745,10 @@ public class YessingAuto extends OpMode {
             case AIM_2:
             case AIM_3:
                 aim(false, shoot, true);
-                setFeed(1.0, 1.0, false);
+                // Feeder off before the volley, as in the TeleOp before Cross is pressed and as
+                // before the first volley here (team, 2026-12-01: "make the auto and teleop
+                // shooting identical"). It used to keep pushing the balls against the stoppers.
+                setFeed(0, 0, false);
                 break;
             case TO_FLOWER_2:
                 aim(false, shoot, false); // stop following: it comes back to this pose for the third volley
@@ -562,9 +765,15 @@ public class YessingAuto extends OpMode {
             case AT_FLOWER_2:
                 setFeed(1.0, 1.0, false); // intake only: all shooting is from the shooting pose
                 break;
-            case TO_SHOOT_3:
+            case BACK_OUT_2:
                 // (turret and flywheel are still set for the shooting pose)
                 setShovel(shovelDown()); // wherever the bobbing left it
+                if (POSES_SET) follower.followPath(outOfFlower2, true);
+                break;
+            case TURN_SHOOT_3:
+                if (POSES_SET) follower.turnTo(shoot.getHeading());
+                break;
+            case TO_SHOOT_3:
                 if (POSES_SET) follower.followPath(backToShoot, true);
                 break;
             case TO_PARK:
@@ -572,7 +781,9 @@ public class YessingAuto extends OpMode {
                 shooterOn = false;
                 following = false;
                 turretControl.holdAngle(0); // the TeleOp takes its turret zero wherever it finds it
-                if (POSES_SET) follower.followPath(toPark, true);
+                // From the start pose there is no FLOWER to lift into, and lowered the shovel would swing toward the HIVE on the turn.
+                if (retried) setShovel(0.0);
+                if (POSES_SET) follower.followPath(retried ? toParkRetry : toPark, true);
                 break;
             case DONE:
                 setShovel(0.0); // only once parked: any earlier it lifts into the FLOWER
@@ -602,7 +813,13 @@ public class YessingAuto extends OpMode {
         // tracker's own distance from where the robot really is (what the TeleOp's "Distance"
         // line shows). Driving to a shooting pose: the distance from that pose.
         double dist = following ? turretControl.getDistanceIn() : plannedDistIn;
-        shooterTarget = shooterOn ? teleopRpm(dist) : 0;
+        boolean firstVolley = firstCell && !retried;
+        shooterWanted = shooterOn ? teleopRpm(dist) : 0;
+        // First volley, while it waits (see FIRST_VOLLEY_NUDGE): once up to speed, move what the
+        // loop is asked for until the average sits on the wanted RPM. Held from then on.
+        if (firstVolley && step.compareTo(Step.AIM_1) <= 0 && kickUntil > 0 && now >= kickUntil && Math.abs(shooterWanted - shooterAvg) < 150)
+            rpmNudge = Range.clip(rpmNudge + FIRST_VOLLEY_NUDGE * (shooterWanted - shooterAvg) * dt, -FIRST_VOLLEY_NUDGE_MAX, FIRST_VOLLEY_NUDGE_MAX);
+        shooterTarget = !shooterOn ? 0 : shooterWanted + (firstVolley ? rpmNudge : 0);
         updateShooter(now, dt);
 
         double inStep = now - stepStart;
@@ -618,44 +835,56 @@ public class YessingAuto extends OpMode {
         boolean driveDone = !POSES_SET || !follower.isBusy() || settled || arrived || inStep > DRIVE_TIMEOUT_SEC;
 
         // ---- volleys: the stoppers open on entering the step, the feed starts once they are clear
-        boolean shooting = step == Step.SHOOT_1 || step == Step.SHOOT_2 || step == Step.SHOOT_3;
+        boolean shooting = step == Step.SHOOT_1 || step == Step.SHOOT_2 || step == Step.SHOOT_3 || step == Step.SHOOT_RETRY;
         double feedFor = inStep - MainTeleOp.STOPPER_OPEN_SEC; // how long the feed has been on
         intake.setPower(intakeOn(step, inStep) && !(shooting && feedFor < 0) ? 1.0 : 0.0);
         if (shooting) {
-            boolean tap = step == Step.SHOOT_3 && TAP_OFF_SEC > 0; // third volley: the TeleOp's Circle
-            feeder.setPower(feedFor < 0 ? 0.0 : !tap || feedFor % (TAP_ON_SEC + TAP_OFF_SEC) < TAP_ON_SEC ? 1.0 : 0.0);
-            int v = step == Step.SHOOT_1 ? 0 : step == Step.SHOOT_2 ? 1 : 2;
+            int v = step == Step.SHOOT_1 ? 0 : step == Step.SHOOT_2 || step == Step.SHOOT_RETRY ? 1 : 2; // (the retry is the second volley fired)
+            // stoppers opening: a short pull back, then off; once they are clear, hold fire (no taps, no waiting for the wheel)
+            feeder.setPower(feedFor >= 0 ? 1.0 : inStep < STOPPER_BACK_PULSE_SEC ? -MainTeleOp.EJECT_POWER : 0.0);
             if (feedFor >= 0) { // for the driver screen: what the wheel was asked for and what it did
                 if (Double.isNaN(rpmAtFeed[v])) {
-                    askedRpm[v] = shooterTarget;
+                    askedRpm[v] = shooterWanted;
                     volleyDistIn[v] = dist;
                     rpmAtFeed[v] = shooterMeasured;
                     lowestRpm[v] = shooterMeasured;
+                    highestRpm[v] = shooterMeasured;
                 }
                 lowestRpm[v] = Math.min(lowestRpm[v], shooterMeasured);
+                highestRpm[v] = Math.max(highestRpm[v], shooterMeasured);
             }
         }
 
         switch (step) {
+            case SPIN_1: // up to speed at the wall (or out of patience), then forward to the shooting spot
+                if (Math.abs(shooterMeasured - shooterWanted) <= RPM_TOLERANCE || inStep > READY_TIMEOUT_SEC) enter(Step.TO_SHOOT_1);
+                break;
+            case TO_SHOOT_1:
+                if (driveDone) enter(Step.AIM_1);
+                break;
             case AIM_1:
             case AIM_2:
-            case AIM_3: {
+            case AIM_3:
+            case AIM_RETRY: {
                 // (after a drive: not until the robot has come to a complete stop)
                 boolean stopped = follower.getVelocity().getMagnitude() < 1.0
                         && Math.abs(Math.toDegrees(follower.getAngularVelocity())) < 3.0;
-                boolean ready = Math.abs(shooterMeasured - shooterTarget) <= RPM_TOLERANCE
+                boolean ready = Math.abs(shooterMeasured - shooterWanted) <= RPM_TOLERANCE
+                        && Math.abs(shooterAvg - shooterWanted) <= RPM_AVG_TOLERANCE
                         && Math.abs(turretControl.getTargetErrorDeg(angle)) <= TURRET_TOLERANCE_DEG
-                        && (step == Step.AIM_1 || stopped);
+                        && stopped;
                 if (!ready) readySince = Double.NaN;
                 else if (Double.isNaN(readySince)) readySince = now;
-                // First volley (the wheel starts from rest): steady for a moment, or out of patience.
-                // The others: at once, or after ARRIVED_READY_TIMEOUT_SEC at the latest ...
+                // Every volley: the wheel steady, without a break, for RPM_STABLE_SEC, or out of patience.
                 boolean first = step == Step.AIM_1;
-                if (Double.isNaN(readyAt) && ((ready && now - readySince >= (first ? 0.15 : 0))
-                        || inStep > (first ? READY_TIMEOUT_SEC : ARRIVED_READY_TIMEOUT_SEC))) readyAt = now;
-                // ... and for the first volley, the extra time at speed
-                if (!Double.isNaN(readyAt) && now - readyAt >= (step == Step.AIM_1 ? FIRST_VOLLEY_SPIN_EXTRA_SEC : 0))
-                    enter(step == Step.AIM_1 ? Step.SHOOT_1 : step == Step.AIM_2 ? Step.SHOOT_2 : Step.SHOOT_3);
+                boolean steady = ready && now - readySince >= RPM_STABLE_SEC;
+                if (steady || inStep > (first ? READY_TIMEOUT_SEC : ARRIVED_READY_TIMEOUT_SEC)) {
+                    int v = first ? 0 : step == Step.AIM_3 ? 2 : 1; // for the driver screen
+                    aimSec[v] = inStep;
+                    firedSteady[v] = steady;
+                    enter(step == Step.AIM_1 ? Step.SHOOT_1 : step == Step.AIM_2 ? Step.SHOOT_2
+                            : step == Step.AIM_3 ? Step.SHOOT_3 : Step.SHOOT_RETRY);
+                }
                 break;
             }
             case SHOOT_1:
@@ -669,6 +898,7 @@ public class YessingAuto extends OpMode {
                 break;
             case INTO_FLOWER:
             case INTO_FLOWER_2: {
+                if (step == Step.INTO_FLOWER) watchHive(now);
                 Step at = step == Step.INTO_FLOWER ? Step.AT_FLOWER : Step.AT_FLOWER_2;
                 Pose target = step == Step.INTO_FLOWER ? flower : flower2;
                 boolean near = Math.hypot(pose.getX() - target.getX(), pose.getY() - target.getY()) < RAM_NEAR_IN
@@ -680,8 +910,22 @@ public class YessingAuto extends OpMode {
                 } else if (!POSES_SET || !follower.isBusy() || inStep > DRIVE_TIMEOUT_SEC) enter(at);
                 break;
             }
-            case AT_FLOWER:
-                if (inStep >= FLOWER_SEC) enter(Step.TO_SHOOT);
+            case AT_FLOWER: {
+                watchHive(now);
+                boolean up = POSES_SET && hiveStillUp(now);
+                boolean goBack = up && inStep >= FLOWER_SEC + TIP_WAIT_SEC; // still up after the extra wait
+                tipNote = goBack ? "NOT TIPPED: back for the first volley again"
+                        : up ? String.format("first CELL still up (%.1f s): waiting for the tip", now - upSince)
+                        : tippedSeen ? "tipped: normal route" : "no clear view: normal route";
+                if (goBack) enter(Step.TO_RETRY);
+                else if (inStep >= FLOWER_SEC && !up) enter(Step.TO_SHOOT);
+                break;
+            }
+            case TO_RETRY:
+                if (driveDone) enter(Step.AIM_RETRY);
+                break;
+            case SHOOT_RETRY:
+                if (feedFor >= SHOOT_SEC) enter(Step.TO_PARK);
                 break;
             case TO_SHOOT:
                 if (driveDone) enter(Step.AIM_2);
@@ -699,7 +943,13 @@ public class YessingAuto extends OpMode {
                 // up, down, up, down ... then left down
                 setShovel(shovelDown() - (inStep < SHOVEL_SHAKE_SEC
                         && (int) (inStep / Math.max(0.05, SHOVEL_SHAKE_STROKE_SEC)) % 2 == 0 ? SHOVEL_SHAKE_DEG : 0));
-                if (inStep >= FLOWER_2_SEC) enter(Step.TO_SHOOT_3);
+                if (inStep >= FLOWER_2_SEC) enter(Step.BACK_OUT_2);
+                break;
+            case BACK_OUT_2:
+                if (driveDone) enter(Step.TURN_SHOOT_3);
+                break;
+            case TURN_SHOOT_3:
+                if (driveDone || facing(pose, shoot)) enter(Step.TO_SHOOT_3);
                 break;
             case TO_SHOOT_3:
                 if (driveDone) enter(Step.AIM_3);
@@ -719,17 +969,22 @@ public class YessingAuto extends OpMode {
         }
 
         telemetry.addData("Step", "%s (%.1f s)", step, inStep);
+        telemetry.addData("HIVE check", limelight == null ? "no Limelight: normal route" : tipNote);
         if (moved.length() > 0) telemetry.addData("Moved off walls", moved.toString());
         if (!POSES_SET) telemetry.addLine("POSES_SET is false: not driving");
         telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f", pose.getX(), pose.getY(), Math.toDegrees(pose.getHeading()));
         // the same two lines as the TeleOp's driver screen
-        telemetry.addData("RPM target / actual", "%.0f / %.0f  (AUTO RPM, the TeleOp's)", shooterTarget, shooterMeasured);
+        // (the hub's reading comes in steps of 43 RPM: the average is the one to compare with the target)
+        telemetry.addData("RPM target / actual / average", "%.0f / %.0f / %.0f  (%s)", shooterWanted, shooterMeasured, shooterAvg,
+                firstVolley ? String.format("AUTO RPM, the TeleOp's; loop asked for %.0f", shooterTarget) : "AUTO RPM, the TeleOp's");
         telemetry.addData("Distance", "%.1f in%s", dist, following ? "" : "  (from the pose it is driving to)");
         telemetry.addData("Turret", "%.1f deg, %s", angle, turretControl.status());
         for (int v = 0; v < 3; v++)
             if (!Double.isNaN(rpmAtFeed[v]))
-                telemetry.addData("Volley " + (v + 1), "%.1f in, asked %.0f RPM; wheel at %.0f when the feed began, lowest %.0f",
-                        volleyDistIn[v], askedRpm[v], rpmAtFeed[v], lowestRpm[v]);
+                telemetry.addData("Volley " + (v + 1), "%.1f in, asked %.0f RPM; wheel at %.0f when the feed began, then %.0f to %.0f; %s",
+                        volleyDistIn[v], askedRpm[v], rpmAtFeed[v], lowestRpm[v], highestRpm[v],
+                        firedSteady[v] ? String.format("steady after %.1f s", aimSec[v])
+                                : String.format("NEVER STEADY: fired on the %.1f s limit", aimSec[v]));
         telemetry.update();
     }
 
@@ -760,6 +1015,7 @@ public class YessingAuto extends OpMode {
 
     @Override
     public void stop() {
+        if (limelight != null) limelight.stop(); // it is for this AUTO's HIVE check only: nothing runs on into the TeleOp
         if (turret != null) turret.setPower(0);
         if (shooter != null) shooter.setPower(0);
         if (feeder != null) feeder.setPower(0);

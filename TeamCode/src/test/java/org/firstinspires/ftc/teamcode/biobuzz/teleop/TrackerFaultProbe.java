@@ -49,7 +49,31 @@ public final class TrackerFaultProbe {
         check("AUTO red far pose (32.3, 130.8, -90): 30.0 deg left, 51.3 in", near(autoAim(false, false, 32.3, 130.8, -90), 30.0, 51.3));
         check("AUTO blue start is the same shot turned round", near(autoAim(true, false, 141.5 - 31.3, 141.5 - 6.75, 270), -28.9, 55.3));
     }
+    /** A tag as the camera would report it: this far along the floor, this high above the tiles. */
+    private static TurretTracker.Tag tag(int id, double floorIn, double heightIn, boolean upright) {
+        double p = Math.toRadians(TurretTracker.CAMERA_PITCH_DEG), rise = heightIn - TurretTracker.CAMERA_HEIGHT_IN;
+        TurretTracker.Tag t = new TurretTracker.Tag();
+        t.id = id;
+        t.z = floorIn * Math.cos(p) + rise * Math.sin(p);
+        t.y = (upright ? 1 : -1) * (floorIn * Math.sin(p) - rise * Math.cos(p)); // camera Y is down
+        return t;
+    }
+    private static int up(boolean blue, boolean upright, TurretTracker.Tag... tags) { return TurretTracker.upCell(tags, blue, upright); }
+    /** The AUTO's HIVE check: which CELL is up from one picture. Red: 34-37 audience, 30-33 far. */
+    private static void upCellChecks() {
+        check("TIP both CELLS, audience up", up(false, true, tag(35, 46, 49.9, true), tag(31, 55, 35, true)) == 0);
+        check("TIP both CELLS, far up (tipped)", up(false, true, tag(35, 46, 35, true), tag(31, 55, 49.9, true)) == 1);
+        check("TIP far CELL alone and low = audience up", up(false, true, tag(31, 55, 35, true), tag(32, 55, 35, true)) == 0);
+        check("TIP far CELL alone and high = far up", up(false, true, tag(31, 55, 49.9, true)) == 1);
+        check("TIP camera 3 in / 3 deg out still right", up(false, true, tag(35, 46, 52.5, true), tag(31, 55, 38.5, true)) == 0);
+        check("TIP upside-down camera", up(false, false, tag(35, 46, 35, false), tag(31, 55, 49.9, false)) == 1);
+        check("TIP blue reads its own tags (42-45 far)", up(true, true, tag(43, 55, 49.9, true), tag(39, 46, 35, true)) == 1);
+        check("TIP the other alliance's tags say nothing", up(true, true, tag(35, 46, 49.9, true), tag(31, 55, 35, true)) == -1);
+        check("TIP half-way height says nothing", up(false, true, tag(31, 55, 42.5, true)) == -1);
+        check("TIP no tags says nothing", up(false, true) == -1);
+    }
     public static void main(String[] args) {
+        upCellChecks();
         autoAimChecks();
         TurretTracker tr = tracker();
         double target = tr.getTargetDeg();

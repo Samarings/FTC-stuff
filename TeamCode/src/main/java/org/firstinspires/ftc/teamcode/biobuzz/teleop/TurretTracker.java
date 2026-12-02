@@ -778,6 +778,36 @@ public final class TurretTracker {
         return Math.min(Math.abs(aboveTiles - TAG_HEIGHT_UP_IN), Math.abs(aboveTiles - TAG_HEIGHT_DOWN_IN));
     }
 
+    /**
+     * Which of our HIVE's CELLS is up, from one camera picture alone: 0 audience, 1 far, -1 cannot
+     * tell. The CELL with the higher tags is up; one CELL alone is judged against the known
+     * heights. The configured camera tilt, no memory. For the AUTO's "did the HIVE tip?" look
+     * (brought back 2026-12-01; the TeleOp does not use it).
+     */
+    public static int upCell(Tag[] tags, boolean blue, boolean cameraUpright) {
+        double pitch = Math.toRadians(CAMERA_PITCH_DEG), cp = Math.cos(pitch), sp = Math.sin(pitch);
+        int firstAud = blue ? 38 : 34, firstFar = blue ? 42 : 30;
+        double[] h = new double[2], zs = new double[2];
+        int[] n = new int[2];
+        for (Tag t : tags) {
+            if (t == null || !finite(t.y) || !finite(t.z)) continue;
+            int c = t.id >= firstAud && t.id < firstAud + 4 ? 0 : t.id >= firstFar && t.id < firstFar + 4 ? 1 : -1;
+            double z = Math.abs(t.z);
+            if (c < 0 || z < 10.0 || z > 350.0) continue;
+            h[c] += CAMERA_HEIGHT_IN + z * sp - (cameraUpright ? t.y : -t.y) * cp;
+            zs[c] += z;
+            n[c]++;
+        }
+        if (n[0] > 0 && n[1] > 0) {
+            double d = h[0] / n[0] - h[1] / n[1];
+            return d > 6.0 ? 0 : d < -6.0 ? 1 : -1;
+        }
+        int c = n[0] > 0 ? 0 : n[1] > 0 ? 1 : -1;
+        if (c < 0 || zs[c] / n[c] > 100.0) return -1;
+        double off = h[c] / n[c] - 0.5 * (TAG_HEIGHT_UP_IN + TAG_HEIGHT_DOWN_IN);
+        return off > 5.5 ? c : off < -5.5 ? 1 - c : -1;
+    }
+
     // ------------------------------------------------------------------ one camera frame
 
     private void processFrame(Frame f, double now) {

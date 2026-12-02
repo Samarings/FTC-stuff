@@ -86,8 +86,8 @@ public class MainTeleOp extends OpMode {
     // (0.2 was not enough: the balls reached the stoppers before they were out of the way, 2026-11-28)
     public static double STOPPER_OPEN_SEC = 0.4;
     // TAP FIRE, G2 Circle, while it is held: stoppers open, then the feeder gives short pushes
-    // (on / off for YessingAuto.TAP_ON_SEC / TAP_OFF_SEC, the same taps the AUTO's last volley
-    // uses, so the flywheel can catch up between balls) with the intake running, until the
+    // (on / off for YessingAuto.TAP_ON_SEC / TAP_OFF_SEC, the taps the AUTO's last volley
+    // used until 2026-12-01, so the flywheel can catch up between balls) with the intake running, until the
     // button is let go; then the stoppers close. G2 Cross (plain firing) wins if both are held.
     // ---- Re-locating by hand (gamepad 1), for when the aim has wandered:
     // R1 = take the Limelight's word now, all of it (our up CELL must be in its picture).
@@ -105,17 +105,18 @@ public class MainTeleOp extends OpMode {
     // used to set a second, wrong wall.)
     // "Half the robot" is the tracked point's distance from the face that is on the wall: the
     // front, the back or a side (the heading, to the nearest quarter turn, says which).
-    // Refused if it would move the pose more than WALL_MAX_JUMP_IN: a stray press out on the
-    // field, or the wrong wall, must not throw the pose. Use the Limelight button for more.
+    // FORCED (team, 2026-12-01): a press always takes, however far it moves the pose, as the
+    // corner button did, one wall at a time (a corner is hard to get into this season). Until
+    // then it was refused beyond 12 in (WALL_MAX_JUMP_IN), and in practice it never took.
+    // So the direction pressed IS the wall: a wrong one throws the pose, a second press fixes it.
+    // The HEADING is set too, to the nearest quarter turn (team, 2026-12-01: square on a wall
+    // it can be nothing else, and it cannot drift far in a match). So only press when square.
     public static double ROBOT_LENGTH_IN = 18.0, ROBOT_WIDTH_IN = 18.0;
     // The middle of the frame is this far AHEAD of the centre of rotation (the tracked point).
     // 2.25 = 4 - 1.75, the team's two turret measurements (2026-11-29): the pivot is 4 in
     // behind the middle of the frame and 1.75 in behind the centre of rotation. So the tracked
     // point is 11.25 in from the robot's front face and 6.75 in from its back face.
     public static double FRAME_MIDDLE_AHEAD_IN = 2.25;
-    // (12, not the 36 it was while the button had to be HELD for half a second: now that a tap
-    // does it, a stray press near a wall must not be able to move the pose far.)
-    public static double WALL_MAX_JUMP_IN = 12.0;
     // After a wall re-locate the Limelight's own corrections wait this long. A wall is exact;
     // the camera is not, and with the robot standing still at the wall it would pull the pose
     // half-way back to its own opinion every RELOCALIZE_SEC. G1 R1 still takes the camera at once.
@@ -157,6 +158,9 @@ public class MainTeleOp extends OpMode {
     public static double SHOOTER_MAX_RPM=3500.0, SHOOTER_IDLE_RPM=1200.0;
     public static double SHOOTER_RAMP_PER_SEC=3.0, SHOOTER_KICK_SEC=0.15;
     public static double SHOOTER_P=0.025, SHOOTER_I=0.0, SHOOTER_D=0.0001, SHOOTER_F=0.00042214;
+    // (This loop has no power ceiling near the target, at the team's request, 2026-12-01: the
+    // TeleOp shoots perfectly without one. YessingAuto has one, SHOOTER_SOFT_EXTRA, also at
+    // the team's request. Don't put it in here unless asked.)
     public static double TURRET_P=0.018, TURRET_I=0.0, TURRET_D=0.0008, TURRET_F=0.0;
     // Shooter RPM distance model: RPM(d) = RPM_REFERENCE * sqrt(d / DISTANCE_REFERENCE_IN).
     // One known calibration shot, NOT two near/far calibration points.
@@ -560,11 +564,12 @@ public class MainTeleOp extends OpMode {
             if(fix!=null){limelightAskedUntil=-1;gamepad1.rumble(250);relocateNote=String.format("Limelight button: moved %.1f in",Math.hypot(fix[0],fix[1]));}
         }
         // G1 D-pad tapped: the robot is square against that wall (see ROBOT_LENGTH_IN).
-        // The gamepad rumbles once when it takes, and gives two short blips when it refuses.
+        // The gamepad rumbles when it takes, which is every time.
         int wallDown=(gamepad1.dpad_up?1:0)+(gamepad1.dpad_down?1:0)+(gamepad1.dpad_left?1:0)+(gamepad1.dpad_right?1:0);
         int wallNow=wallDown>1?-1:gamepad1.dpad_up?1:gamepad1.dpad_down?2:gamepad1.dpad_left?3:gamepad1.dpad_right?4:0;
         boolean wallTapped=wallNow>0&&wallHeld==0; // one direction, pressed from nothing
         wallHeld=wallNow;
+        double newHeading=pose.getHeading(); // only a wall changes it
         if(wallTapped){
             // (on top of a Limelight correction made in this same loop, if there was one)
             double hereX=pose.getX()+(fix==null?0:fix[0]),hereY=pose.getY()+(fix==null?0:fix[1]);
@@ -574,29 +579,25 @@ public class MainTeleOp extends OpMode {
             double up=Math.round(driveForward/(Math.PI/2))*(Math.PI/2);
             double toward=up+(wallNow==1?0:wallNow==2?Math.PI:wallNow==3?Math.PI/2:-Math.PI/2);
             int ax=(int)Math.round(Math.cos(toward)),ay=(int)Math.round(Math.sin(toward)); // one of them is +/-1
-            double quarter=Math.round(pose.getHeading()/(Math.PI/2))*(Math.PI/2);
-            // Which face is on the wall: +1 the front, -1 the back, 0 a side. The tracked point is
-            // not in the middle of the frame front-to-back (FRAME_MIDDLE_AHEAD_IN).
-            long face=Math.round(Math.cos(quarter)*ax+Math.sin(quarter)*ay);
-            double half=face==0?ROBOT_WIDTH_IN/2:ROBOT_LENGTH_IN/2+face*FRAME_MIDDLE_AHEAD_IN;
-            double at=ax+ay>0?fieldIn()-half:half; // the centre's coordinate with the robot on that wall
-            double dx=ax!=0?at-hereX:0,dy=ay!=0?at-hereY:0,moved=Math.abs(dx+dy);
+            double jump=wallJump(ax,ay,pose.getHeading(),hereX,hereY);
+            double dx=ax!=0?jump:0,dy=ay!=0?jump:0,at=(ax!=0?hereX:hereY)+jump;
             String wall=ax>0?"blue wall":ax<0?"red wall":ay>0?"far wall":"audience wall";
-            if(moved<=WALL_MAX_JUMP_IN){
-                fix=new double[]{(fix==null?0:fix[0])+dx,(fix==null?0:fix[1])+dy};
-                turretControl.poseShifted(dx,dy);
-                turretControl.relocalizeNotBefore(now+WALL_TRUST_SEC);
-                gamepad1.rumble(400);
-                relocateNote=String.format("%s: %s set to %.1f (moved %+.1f in)",wall,ax!=0?"x":"y",at,dx+dy);
-            }else{
-                gamepad1.rumbleBlips(2);
-                relocateNote=String.format("%s REFUSED: odometry puts the robot %.0f in from where it would be on that wall (limit %.0f)",wall,moved,WALL_MAX_JUMP_IN);
-            }
+            // forced: no limit on how far it moves the pose
+            fix=new double[]{(fix==null?0:fix[0])+dx,(fix==null?0:fix[1])+dy};
+            turretControl.poseShifted(dx,dy);
+            turretControl.relocalizeNotBefore(now+WALL_TRUST_SEC);
+            gamepad1.rumble(400);
+            newHeading=Math.round(pose.getHeading()/(Math.PI/2))*(Math.PI/2); // square on the wall
+            relocateNote=String.format("%s: %s set to %.1f (moved %+.1f in), heading to %.0f (turned %+.1f deg)",wall,ax!=0?"x":"y",at,dx+dy,
+                    Math.toDegrees(newHeading),Math.toDegrees(wrapRadians(newHeading-pose.getHeading())));
         }
         if(fix!=null){
-            follower.setPose(new Pose(pose.getX()+fix[0],pose.getY()+fix[1],pose.getHeading()));
+            follower.setPose(new Pose(pose.getX()+fix[0],pose.getY()+fix[1],newHeading));
             // not a movement: no speed spike, and SHOOT/HOLD keeps the robot where it stands
             previousPoseX+=fix[0];previousPoseY+=fix[1];holdX+=fix[0];holdY+=fix[1];
+            // nor a turn: the heading hold must not turn the robot by what the heading was corrected
+            double turned=wrapRadians(newHeading-pose.getHeading());
+            previousHeading+=turned;headingTarget+=turned;holdHeading+=turned;
         }
         audience=turretControl.isAudienceSide(); // may have switched itself after a TIP
         // Dedicated flywheel PIDF. Shooter motor gearing remains UNCHANGED.
@@ -673,6 +674,19 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Drive",String.format("%s%s, turn sensitivity %.1f",shootHold?"SHOOT/HOLD":"DRIVE",slow?" (SLOW)":"",turnSensitivity));
         telemetry.addData("Shovel",String.format("%s %.0f deg",shovelDeployed?"DEPLOYED":"RETRACTED",shovelAngleDeg));
         telemetry.update();
+    }
+    /**
+     * How far the tracked point's x (or y) has to move for the robot to be square against the
+     * wall in direction (ax, ay), one of them +/-1: the wall's side of the field, less the
+     * tracked point's distance from the face that is on it.
+     */
+    private double wallJump(int ax,int ay,double headingRad,double x,double y){
+        double quarter=Math.round(headingRad/(Math.PI/2))*(Math.PI/2);
+        // Which face is on the wall: +1 the front, -1 the back, 0 a side. The tracked point is
+        // not in the middle of the frame front-to-back (FRAME_MIDDLE_AHEAD_IN).
+        long face=Math.round(Math.cos(quarter)*ax+Math.sin(quarter)*ay);
+        double half=face==0?ROBOT_WIDTH_IN/2:ROBOT_LENGTH_IN/2+face*FRAME_MIDDLE_AHEAD_IN;
+        return (ax+ay>0?fieldIn()-half:half)-(ax!=0?x:y);
     }
     private void updateShooter(double now,double dt){
         double ticksPerSec=shooter.getVelocity(); // read once: a second read is a second trip to the hub
