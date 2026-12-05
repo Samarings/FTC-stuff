@@ -94,22 +94,19 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
 - G1 right trigger sets the pose's HEADING to "facing away from our alliance wall" (red 0,
   blue 180 deg) and puts the sticks back to that frame (team, 2026-12-03). x / y are never
   re-zeroed. (Until then it only turned the sticks' frame, `driveForward`.)
-- `YessingAuto`'s HIVE check (added and removed 2026-11-30, brought back 2026-12-01, each at
-  the team's request; moved on 2026-12-05: at the first FLOWER it "checks too early and it's
-  not reliable"): while it aims for volley 2 at the shooting pose (`AIM_2`), turret on the
-  HIVE, `TurretTracker.upCell` reads which CELL is up from the tag heights. From that spot
-  a tipped HIVE shows all 8 tags and an UNTIPPED one shows NONE (the rocker's underside faces
-  the audience wall; worked out with the simulator's HIVE after a held-up HIVE was not
-  noticed). So "not tipped" = fresh pictures with none of our HIVE's tags for `HIVE_LOOK_SEC`,
-  believed only if the camera saw the HIVE from the volley 1 spot in the same run (the mirror
-  view); the other CELL seen up = tipped, at once. Looks are camera pictures (not loops),
-  taken with the robot stopped and the turret settled; the verdict is made once.
-  `HIVE_NO_TAGS_IS_NOT_TIPPED` = false switches the no-tags reading off (these three from a
-  ChatGPT review the team brought on 2026-12-05; its orientation-based method was NOT added:
-  it needs calibrating on the robot first). Not tipped = the first volley did not tip it:
-  straight to the spot volley 1 was fired from, volley 2 into the first CELL from there, park
-  (`TO_RETRY`, `AIM_RETRY`, `SHOOT_RETRY`; no second FLOWER). Don't move the check back to
-  the FLOWER unless asked.
+- `YessingAuto`'s HIVE check (added and removed 2026-11-30, brought back 2026-12-01; moved to
+  the volley 2 spot on the morning of 2026-12-05 and back to the first FLOWER that evening,
+  each at the team's request: the practice HIVE had been mounted BACKWARDS, which is why the
+  look from the FLOWER had seemed unreliable). While the robot sits at the first FLOWER the
+  turret turns the Limelight to the HIVE and `TurretTracker.upCell` reads which CELL is up
+  from the tag heights. A look is one camera picture, robot still and turret settled; the
+  verdict is made once (`HIVE_LOOK_SEC`, `HIVE_LOOKS_MIN`). Other CELL up, 5 pictures in a
+  row = tipped, normal route. First CELL still up in the latest 5 when the stop is over = not
+  tipped: back to the volley 1 spot (`RETRY_FORWARD_IN`), volley 2 into the first CELL from
+  there, then ON WITH THE ROUTE: second FLOWER straight up the start lane, volley 3 from the
+  shooting pose, park (`TO_RETRY`, `AIM_RETRY`, `SHOOT_RETRY`, then `TO_FLOWER_2`).
+  From the far end of the field an untipped HIVE shows the camera NO tags at all (simulator's
+  HIVE), so a check from the volley 2 spot can only read "not tipped" from tags being absent.
   No Limelight or no clear view = the normal route. The Limelight never aims and never
   re-locates in the AUTO, and it is stopped at the AUTO's STOP. Don't widen its use unless asked.
 - `YessingAuto` was rebuilt from scratch on 2026-11-30 at the team's request (same route).
