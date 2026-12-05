@@ -102,7 +102,11 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   the audience wall; worked out with the simulator's HIVE after a held-up HIVE was not
   noticed). So "not tipped" = fresh pictures with none of our HIVE's tags for `HIVE_LOOK_SEC`,
   believed only if the camera saw the HIVE from the volley 1 spot in the same run (the mirror
-  view); the other CELL seen up = tipped, at once. Not tipped = the first volley did not tip it:
+  view); the other CELL seen up = tipped, at once. Looks are camera pictures (not loops),
+  taken with the robot stopped and the turret settled; the verdict is made once.
+  `HIVE_NO_TAGS_IS_NOT_TIPPED` = false switches the no-tags reading off (these three from a
+  ChatGPT review the team brought on 2026-12-05; its orientation-based method was NOT added:
+  it needs calibrating on the robot first). Not tipped = the first volley did not tip it:
   straight to the spot volley 1 was fired from, volley 2 into the first CELL from there, park
   (`TO_RETRY`, `AIM_RETRY`, `SHOOT_RETRY`; no second FLOWER). Don't move the check back to
   the FLOWER unless asked.
@@ -119,10 +123,11 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   The feeder is off while it aims for volleys 2 and 3, as the TeleOp's is before Cross (team,
   2026-12-01: "make the auto and teleop shooting identical"); it still runs on the drives.
   Volley 1 is NOT fired against the wall: from START the robot drives
-  `FIRST_VOLLEY_FORWARD_IN` (6 in) forward, slowly (`FIRST_VOLLEY_DRIVE_POWER`), the wheel
+  `FIRST_VOLLEY_FORWARD_IN` (4 in; 6 until 2026-12-05, then 8, then 4) forward, slowly (`FIRST_VOLLEY_DRIVE_POWER`), the wheel
   spinning up on the way, and shoots from there (team, 2026-12-01: touching the wall the
   shot is not accurate, 6 in forward it is; 2026-12-03: no waiting at the wall, and slower). The HIVE-check retry
-  shoots from the same spot.
+  shoots from `RETRY_FORWARD_IN` (6 in) forward of START: it stayed at 6 when volley 1 went
+  to 8 and then 4 (team, 2026-12-05).
   All volleys take their RPM from the TeleOp's table. (Volley 1 was a fixed 2315 for part of
   2026-12-01; the team went back to the table the same day.)
   Every volley waits for the wheel to be steady: every reading within `RPM_TOLERANCE` and
@@ -136,15 +141,21 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   don't change them unless asked.
   As the stoppers open for a volley the AUTO's feeder runs backward for
   `STOPPER_BACK_PULSE_SEC` (0.1 s; a trial the team asked for on 2026-12-01, AUTO only).
+  (Taken out and put back on 2026-12-05, each at the team's request.)
   All three volleys are plain hold fire for `SHOOT_SEC` (team, 2026-12-01, after trying tap
   fire on the third, then on the first, and a feeder that waited for the wheel between
   balls). Don't add tap fire or the waiting back unless asked.
 - The AUTO's flywheel loop, and only the AUTO's, has a power ceiling near the target:
   `YessingAuto.SHOOTER_SOFT_EXTRA` (0.10 since 2026-12-03, was 0.08) / `SHOOTER_SOFT_RPM` (team, 2026-12-01, for the
-  third ball of a volley going over). On every volley: the team had it taken off
-  volley 1 (and its retry) the same day and put back on 2026-12-03. It is the one difference between the AUTO's loop and
+  third ball of a volley going over). NOT on volley 1 (team, 2026-12-05, after
+  trying a stronger one there that day): volley 1 runs the TeleOp's loop exactly. It is on
+  volleys 2 and 3 and on the HIVE-check retry volley. (History: taken off volley 1 and its
+  retry on 2026-12-01, put back on 2026-12-03.) Don't put it back on volley 1 unless asked. It is the one difference between the AUTO's loop and
   the TeleOp's. The TeleOp and the tuner must NOT have it ("teleop it was perfect"): don't
-  add it there unless asked. Its numbers came from a model, not the robot. The tuned gains
+  add it there unless asked. One exception (team, 2026-12-05, who call it the "recovery
+  limit"): the TeleOp has it while the robot is on tile 1 or 5 (`MainTeleOp.SOFT_LIMIT_TILES`:
+  audience-wall tiles counted from the red wall, and the same tiles along the far wall;
+  turned 180 deg for blue), nowhere else. Its numbers came from a model, not the robot. The tuned gains
   were never changed.
 - RGB lights in the TeleOp (team, 2026-12-03): goBILDA PWM RGB indicator lights on servo
   ports `ledLeft` / `ledRight` (last season's names and pulse widths, from git history at

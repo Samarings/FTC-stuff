@@ -163,6 +163,15 @@ public class MainTeleOp extends OpMode {
     // (This loop has no power ceiling near the target, at the team's request, 2026-12-01: the
     // TeleOp shoots perfectly without one. YessingAuto has one, SHOOTER_SOFT_EXTRA, also at
     // the team's request. Don't put it in here unless asked.)
+    // ONE EXCEPTION (team, 2026-12-05: "add recovery limit to shots but only if they're on
+    // tile 5", then "tile 1 as well. And the mirroring side too ... it's the same on the
+    // other side"): while the robot is on one of these tiles the loop has the AUTO's ceiling,
+    // with the AUTO's numbers (YessingAuto.SHOOTER_SOFT_EXTRA / SHOOTER_SOFT_RPM). Tiles as
+    // in the 2026-11-29 test log: along the audience wall, counted from the red wall (tile 1
+    // is x under 23.6, tile 5 is x 94.3 to 117.9; y under 23.6). The mirror: the same tiles
+    // along the FAR wall (the same shot into the other CELL). For blue, all of it turned
+    // 180 deg, so counted from the blue wall. Empty = nowhere.
+    public static int[] SOFT_LIMIT_TILES={1,5};
     public static double TURRET_P=0.018, TURRET_I=0.0, TURRET_D=0.0008, TURRET_F=0.0;
     // Shooter RPM distance model: RPM(d) = RPM_REFERENCE * sqrt(d / DISTANCE_REFERENCE_IN).
     // One known calibration shot, NOT two near/far calibration points.
@@ -309,6 +318,7 @@ public class MainTeleOp extends OpMode {
     // blue audience 38-41, blue opposite 42-45.
     // shooterOn: the flywheel runs from START until the OpMode is stopped (team, 2026-11-21).
     private boolean blue=false, audience=true, slow=false, shooterOn=true, idleOn=true;
+    private boolean softLimit=false; // the recovery limit is on this loop (robot on one of SOFT_LIMIT_TILES)
     private boolean autoRpm=true, shovelDeployed=false;
     private int prevAimNudge=0;
     private double g2StickSince=Double.NaN;
@@ -638,6 +648,12 @@ public class MainTeleOp extends OpMode {
                 : manualRpm;
         if(!Double.isFinite(rpm))rpm=RPM_REFERENCE;
         shooterTarget=shooterOn?Range.clip(rpm,0,SHOOTER_MAX_RPM):0;
+        // The recovery limit, on one tile only (see SOFT_LIMIT_TILE).
+        // (the audience-wall row and the far-wall row are each other's mirror, so the row needs no alliance)
+        double tileIn=fieldIn()/6, redX=blue?fieldIn()-pose.getX():pose.getX();
+        softLimit=false;
+        if(pose.getY()<tileIn||pose.getY()>fieldIn()-tileIn)
+            for(int t:SOFT_LIMIT_TILES)softLimit|=(int)Math.floor(redX/tileIn)==t-1;
         updateShooter(now,dt);
         double feederP=gamepad2.right_trigger>0.05?gamepad2.right_trigger*FEEDER_MAX_POWER:0;
         double intakeP=gamepad2.left_trigger>0.05?INTAKE_MAX_POWER:0;
@@ -678,6 +694,7 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Turret",String.format("%s %.1f deg; %s",turretControl.isAuto()?"AUTO":"MANUAL",turretControl.lastAngleDeg(),turretControl.status()));
         telemetry.addData("Alliance / CELL",String.format("%s / %s",blue?"BLUE":"RED",audience?"AUDIENCE":"OPPOSITE"));
         telemetry.addData("RPM target / actual",String.format("%.0f / %.0f  (%s, manual %.0f)",shooterTarget,shooterMeasured,autoRpm?"AUTO":"MANUAL",manualRpm));
+        if(softLimit)telemetry.addData("Recovery limit","ON (this tile)");
         telemetry.addData("Distance",String.format("%.1f in",dist));
         telemetry.addData("Aim trim",AIM_TRIM_RIGHT_DEG==0?"none":String.format("%.1f deg %s",
                 Math.abs(AIM_TRIM_RIGHT_DEG),AIM_TRIM_RIGHT_DEG<0?"LEFT":"RIGHT"));
@@ -748,7 +765,9 @@ public class MainTeleOp extends OpMode {
             else {
                 double p=SHOOTER_F*ticksTarget+SHOOTER_P*err+SHOOTER_D*(err-lastShooterError)/dt;
                 shooterIntegral=Range.clip(shooterIntegral+err*dt,-5000,5000);
-                shooterPower=Range.clip(p+SHOOTER_I*shooterIntegral,0,1);
+                double max=!softLimit?1:Range.clip(SHOOTER_F*ticksTarget+YessingAuto.SHOOTER_SOFT_EXTRA
+                        +Math.max(0.0,shooterTarget-shooterMeasured)/Math.max(1.0,YessingAuto.SHOOTER_SOFT_RPM),0,1);
+                shooterPower=Range.clip(p+SHOOTER_I*shooterIntegral,0,max);
             }
             lastShooterError=err;
             // No speed reading (dead encoder, or a ball stalled the wheel): no blind full-power

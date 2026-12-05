@@ -101,9 +101,11 @@ public class YessingAuto extends OpMode {
      * The first volley is fired this far FORWARD of the start pose, not against the wall
      * (team, 2026-12-01). The robot sets off at START, the wheel spinning up on the way for the
      * RPM of that spot (it waited at the wall for the wheel first until 2026-12-03: the team
-     * saw no reason to). The retry after a failed HIVE check shoots from the same spot.
+     * saw no reason to).
      */
-    public static double FIRST_VOLLEY_FORWARD_IN = 6;
+    public static double FIRST_VOLLEY_FORWARD_IN = 4; // 6 until 2026-12-05; that day 8, then 4 (team)
+    /** The same for the volley after a failed HIVE check. Left at 6 when the first volley went to 8, then 4 (team, 2026-12-05). */
+    public static double RETRY_FORWARD_IN = 6;
     /** That first short drive is made at this fraction of full power (team, 2026-12-03: it was way too fast). The rest of the route is not slowed. */
     public static double FIRST_VOLLEY_DRIVE_POWER = 0.3;
     /** First FLOWER (red wall): straight ahead from the start until level with it, spin to this heading, straight in. */
@@ -245,7 +247,8 @@ public class YessingAuto extends OpMode {
     /**
      * AUTO ONLY, AND ONLY VOLLEYS TWO AND THREE (team, 2026-12-01: taken out and asked for
      * again the same day, for the AUTO alone; then taken off the first volley, and put back
-     * on it, and on its retry after a failed HIVE check, on 2026-12-03). The most power the flywheel loop may ask
+     * on it, and on its retry after a failed HIVE check, on 2026-12-03; off the first volley
+     * again on 2026-12-05, after a day with a stronger one there). The most power the flywheel loop may ask
      * for is the feedforward + SHOOTER_SOFT_EXTRA + 1.0 for every SHOOTER_SOFT_RPM the wheel
      * is below the target. A ball's dip still gets a hard push, but the push eases off as the
      * wheel nears the target, where the TeleOp's loop is at full power until the reading
@@ -254,6 +257,7 @@ public class YessingAuto extends OpMode {
      * SHOOTER_SOFT_EXTRA = 1 takes the limit away: the TeleOp's loop exactly.
      */
     public static double SHOOTER_SOFT_EXTRA = 0.10, SHOOTER_SOFT_RPM = 400.0;
+
     /**
      * HIVE check, made while aiming for the second volley, which waits for it at most this long.
      * TIPPED (normal route, at once): the other CELL is seen up in HIVE_LOOKS_MIN looks.
@@ -265,9 +269,20 @@ public class YessingAuto extends OpMode {
      * never taken for a HIVE that did not tip. Anything else: no clear view, normal route.
      * (2026-12-05: a HIVE held up was not noticed. Until then only "first CELL seen up"
      * counted, which cannot be seen from the second volley's spot.)
+     * From a review the team brought the same day: a look is one camera PICTURE (not one
+     * loop: the loop reads the same picture several times); only pictures taken with the robot
+     * stopped and the turret on the HIVE count, and the time to look runs from then (never
+     * settled: no check after HIVE_LOOK_SEC + ARRIVED_READY_TIMEOUT_SEC); the verdict is
+     * made once and kept while the wheel comes up to speed.
      */
     public static double HIVE_LOOK_SEC = 1.0;
     public static int HIVE_LOOKS_MIN = 5;
+    /**
+     * false = pictures without tags never mean "not tipped" (then, from the second volley's
+     * spot, nothing does: the check can only confirm a tip). The switch for the day the
+     * no-tags reading sends the robot back when the HIVE had tipped.
+     */
+    public static boolean HIVE_NO_TAGS_IS_NOT_TIPPED = true;
 
     /**
      * RGB lights in the AUTO (team, 2026-12-03): they run through the colors like a gaming
@@ -296,7 +311,11 @@ public class YessingAuto extends OpMode {
     private Pose start, shoot1, flower, shoot, flower2, park, corner, uTurn, retry;
     private Limelight3A limelight; // only for the HIVE check; null = not found, the normal route
     private final int[] hiveLooks = new int[4]; // HIVE check, loops since AIM_2 began, by what hiveLook() said
-    private int hiveSeenAtStart = 0; // loops at the first volley's spot in which the camera saw the first CELL up
+    private int hiveSeenAtStart = 0; // pictures at the first volley's spot in which the camera saw the first CELL up
+    private int hiveVerdict = 0;     // AIM_2, made once: 0 still looking, 1 tipped, 2 not tipped, 3 no clear view
+    private double hiveLookStart = Double.NaN; // AIM_2: when the robot and turret were first settled
+    private LLResult lastHiveResult; // the picture hiveLook() counted last, and its own timestamp
+    private double lastHiveTs = 0;
     private boolean retried = false;
     private String tipNote = "not looked yet";
     private Pose driveTarget; // where the drive in progress ends; null = no early finish (turns, the FLOWER runs, park)
@@ -417,8 +436,12 @@ public class YessingAuto extends OpMode {
 
     /** Where the first volley is fired from: FIRST_VOLLEY_FORWARD_IN ahead of the start pose, the way the robot faces. */
     private Pose firstVolleyPose() {
+        return aheadOfStart(FIRST_VOLLEY_FORWARD_IN);
+    }
+
+    private Pose aheadOfStart(double in) {
         double h = Math.toRadians(START_HEADING_DEG);
-        return forAlliance(START_X + FIRST_VOLLEY_FORWARD_IN * Math.cos(h), START_Y + FIRST_VOLLEY_FORWARD_IN * Math.sin(h), START_HEADING_DEG);
+        return forAlliance(START_X + in * Math.cos(h), START_Y + in * Math.sin(h), START_HEADING_DEG);
     }
 
     private void buildPaths() {
@@ -512,7 +535,7 @@ public class YessingAuto extends OpMode {
         flower2 = reachable("FLOWER 2", FLOWER_2_X, FLOWER_2_Y, FLOWER_2_HEADING_DEG);
         park = forAlliance(PARK_X, PARK_Y, PARK_HEADING_DEG); // meant to end against the wall
         shoot1 = firstVolleyPose();
-        retry = shoot1; // the first volley again, from the same spot (HIVE check)
+        retry = aheadOfStart(RETRY_FORWARD_IN); // HIVE check: back near the first volley's spot
         follower.setStartingPose(start);
         if (POSES_SET) buildPaths();
         configureTracker();
@@ -586,10 +609,11 @@ public class YessingAuto extends OpMode {
                 double p = MainTeleOp.SHOOTER_F * ticksTarget + MainTeleOp.SHOOTER_P * err
                         + MainTeleOp.SHOOTER_D * (err - lastShooterError) / dt;
                 shooterIntegral = Range.clip(shooterIntegral + err * dt, -5000, 5000);
-                // The AUTO's power ceiling, on every volley (the first one again since 2026-12-03, at the team's request).
-                shooterPower = Range.clip(p + MainTeleOp.SHOOTER_I * shooterIntegral, 0, Range.clip(
-                        MainTeleOp.SHOOTER_F * ticksTarget + SHOOTER_SOFT_EXTRA
-                                + Math.max(0.0, shooterTarget - shooterMeasured) / Math.max(1.0, SHOOTER_SOFT_RPM), 0, 1));
+                // The AUTO's power ceiling. NOT on the first volley: the TeleOp's loop exactly there
+                // (team, 2026-12-05; it has been on and off that volley before, see SHOOTER_SOFT_EXTRA).
+                double max = firstCell && !retried ? 1 : Range.clip(MainTeleOp.SHOOTER_F * ticksTarget + SHOOTER_SOFT_EXTRA
+                        + Math.max(0.0, shooterTarget - shooterMeasured) / Math.max(1.0, SHOOTER_SOFT_RPM), 0, 1);
+                shooterPower = Range.clip(p + MainTeleOp.SHOOTER_I * shooterIntegral, 0, max);
             }
             lastShooterError = err;
             // No speed reading (dead encoder, or a ball holding the wheel): no blind full-power
@@ -666,17 +690,25 @@ public class YessingAuto extends OpMode {
     /**
      * One look at our HIVE: 0 = the first volley's CELL is up, 1 = the other CELL is up (tipped),
      * 2 = a fresh picture with none of our HIVE's tags in it, 3 = its tags, but no clear word,
-     * -1 = no fresh picture (or no Limelight).
+     * -1 = no fresh picture (or no Limelight), or a picture that has already had its say.
      */
     private int hiveLook() {
         if (limelight == null) return -1;
         try {
             LLResult result = limelight.getLatestResult();
             if (result == null || result.getStaleness() > 350) return -1; // an old picture
+            // One picture, one look. "ts" changes only on a new camera frame; a firmware that
+            // does not send it (0) is counted by the hub's polls instead.
+            double ts = result.getTimestamp();
+            if (ts != 0 ? ts == lastHiveTs : result == lastHiveResult) return -1;
+            lastHiveTs = ts;
+            lastHiveResult = result;
             TurretTracker.Tag[] tags = MainTeleOp.tagsOf(result);
             if (tags == null) return -1;
+            // Counted from the raw list: a tag whose pose could not be read is still a tag in view.
             int ours = 0;
-            for (TurretTracker.Tag t : tags) if (t.id >= (blue ? 38 : 30) && t.id <= (blue ? 45 : 37)) ours++;
+            for (com.qualcomm.hardware.limelightvision.LLResultTypes.FiducialResult f : result.getFiducialResults())
+                if (f.getFiducialId() >= (blue ? 38 : 30) && f.getFiducialId() <= (blue ? 45 : 37)) ours++;
             if (ours == 0) return 2;
             // Which way up the camera is: the tracker's own rule (TurretTracker.syncConfig).
             boolean upright = MainTeleOp.TURRET_ODOM_SIGN == 0 || MainTeleOp.AUTO_AIM_DIRECTION * MainTeleOp.TURRET_ODOM_SIGN > 0;
@@ -749,6 +781,8 @@ public class YessingAuto extends OpMode {
                 break;
             case AIM_2:
                 java.util.Arrays.fill(hiveLooks, 0); // HIVE check: the tally starts here, the turret (and the camera on it) on the HIVE
+                hiveVerdict = 0;
+                hiveLookStart = Double.NaN;
                 // falls through
             case AIM_3:
                 aim(false, shoot, true);
@@ -885,25 +919,31 @@ public class YessingAuto extends OpMode {
                 boolean steady = ready && now - readySince >= RPM_STABLE_SEC;
                 if (first && hiveLook() == 0) hiveSeenAtStart++; // the camera can see this HIVE (see HIVE_LOOK_SEC)
                 // HIVE check, before the second volley (see HIVE_LOOK_SEC)
-                if (step == Step.AIM_2 && POSES_SET && limelight != null) {
-                    int look = hiveLook();
-                    if (look >= 0) hiveLooks[look]++;
+                if (step == Step.AIM_2 && POSES_SET && limelight != null && hiveVerdict == 0) {
+                    boolean camSteady = stopped && Math.abs(turretControl.getTargetErrorDeg(angle)) <= TURRET_TOLERANCE_DEG;
+                    if (camSteady && Double.isNaN(hiveLookStart)) hiveLookStart = now;
+                    int look = hiveLook(); // (asked every loop, so a picture from before it settled is used up)
+                    if (camSteady && look >= 0) hiveLooks[look]++;
                     boolean tipped = hiveLooks[1] >= HIVE_LOOKS_MIN && hiveLooks[1] > hiveLooks[0];
                     boolean seenUp = hiveLooks[0] >= HIVE_LOOKS_MIN && hiveLooks[0] > hiveLooks[1];
-                    boolean over = inStep >= HIVE_LOOK_SEC, cameraProven = hiveSeenAtStart >= HIVE_LOOKS_MIN;
-                    boolean hidden = over && !tipped && cameraProven && hiveLooks[2] >= HIVE_LOOKS_MIN
+                    boolean over = now - hiveLookStart >= HIVE_LOOK_SEC, cameraProven = hiveSeenAtStart >= HIVE_LOOKS_MIN;
+                    boolean hidden = over && !tipped && HIVE_NO_TAGS_IS_NOT_TIPPED && cameraProven && hiveLooks[2] >= HIVE_LOOKS_MIN
                             && (hiveLooks[0] + hiveLooks[1] + hiveLooks[3]) * 10 <= hiveLooks[2];
+                    hiveVerdict = seenUp || hidden ? 2 : tipped ? 1
+                            : over || inStep >= HIVE_LOOK_SEC + ARRIVED_READY_TIMEOUT_SEC ? 3 : 0;
                     tipNote = (seenUp ? "NOT TIPPED (first CELL seen up): volley 2 from the first spot, park"
                             : hidden ? "NOT TIPPED (no tags, as an untipped HIVE from here): volley 2 from the first spot, park"
-                            : tipped ? "tipped: normal route" : !over ? "looking"
-                            : cameraProven ? "no clear view: normal route" : "camera did not see the HIVE at volley 1: no check, normal route")
-                            + String.format(" | looks: %d first up, %d tipped, %d no tags, %d unclear | at volley 1: %d",
+                            : tipped ? "tipped: normal route" : hiveVerdict == 0 ? "looking"
+                            : Double.isNaN(hiveLookStart) ? "robot or turret never settled: no check, normal route"
+                            : !cameraProven ? "camera did not see the HIVE at volley 1: no check, normal route"
+                            : "no clear view: normal route")
+                            + String.format(" | pictures: %d first up, %d tipped, %d no tags, %d unclear | at volley 1: %d",
                             hiveLooks[0], hiveLooks[1], hiveLooks[2], hiveLooks[3], hiveSeenAtStart);
-                    if (seenUp || hidden) {
+                    if (hiveVerdict == 2) {
                         enter(Step.TO_RETRY);
                         break;
                     }
-                    if (!tipped && !over) break; // still looking: the volley waits
+                    if (hiveVerdict == 0) break; // still looking: the volley waits
                 }
                 if (steady || inStep > (first ? READY_TIMEOUT_SEC : ARRIVED_READY_TIMEOUT_SEC)) {
                     int v = first ? 0 : step == Step.AIM_3 ? 2 : 1; // for the driver screen
