@@ -91,14 +91,21 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
 - AUTO RPM is the distance table `MainTeleOp.RPM_POINTS` and nothing else. The extra RPM
   with the turret turned backward was removed on 2026-11-29 at the team's request (it made
   shots worse). Don't add it back unless asked.
-- Never re-zero the pose in TeleOp: G1 RT only turns the sticks' frame (`driveForward`).
+- G1 right trigger sets the pose's HEADING to "facing away from our alliance wall" (red 0,
+  blue 180 deg) and puts the sticks back to that frame (team, 2026-12-03). x / y are never
+  re-zeroed. (Until then it only turned the sticks' frame, `driveForward`.)
 - `YessingAuto`'s HIVE check (added and removed 2026-11-30, brought back 2026-12-01, each at
-  the team's request): on the run in to the first FLOWER and while it sits there the turret
-  turns the Limelight to the HIVE and `TurretTracker.upCell` reads which CELL is up from the
-  tag heights. Only the latest view counts, and a CELL that still looks up is watched for
-  `TIP_WAIT_SEC` more (a HIVE tips late: adding up everything seen sent it back for nothing).
-  First CELL still up = the first volley did not tip it: back to the start pose,
-  the same volley again, park (`TO_RETRY`, `AIM_RETRY`, `SHOOT_RETRY`; no second FLOWER).
+  the team's request; moved on 2026-12-05: at the first FLOWER it "checks too early and it's
+  not reliable"): while it aims for volley 2 at the shooting pose (`AIM_2`), turret on the
+  HIVE, `TurretTracker.upCell` reads which CELL is up from the tag heights. From that spot
+  a tipped HIVE shows all 8 tags and an UNTIPPED one shows NONE (the rocker's underside faces
+  the audience wall; worked out with the simulator's HIVE after a held-up HIVE was not
+  noticed). So "not tipped" = fresh pictures with none of our HIVE's tags for `HIVE_LOOK_SEC`,
+  believed only if the camera saw the HIVE from the volley 1 spot in the same run (the mirror
+  view); the other CELL seen up = tipped, at once. Not tipped = the first volley did not tip it:
+  straight to the spot volley 1 was fired from, volley 2 into the first CELL from there, park
+  (`TO_RETRY`, `AIM_RETRY`, `SHOOT_RETRY`; no second FLOWER). Don't move the check back to
+  the FLOWER unless asked.
   No Limelight or no clear view = the normal route. The Limelight never aims and never
   re-locates in the AUTO, and it is stopped at the AUTO's STOP. Don't widen its use unless asked.
 - `YessingAuto` was rebuilt from scratch on 2026-11-30 at the team's request (same route).
@@ -111,9 +118,10 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   for came from a nearly dead battery. Check the battery before changing RPM for misses.)
   The feeder is off while it aims for volleys 2 and 3, as the TeleOp's is before Cross (team,
   2026-12-01: "make the auto and teleop shooting identical"); it still runs on the drives.
-  Volley 1 is NOT fired against the wall: the wheel spins up at the start pose, the robot
-  drives `FIRST_VOLLEY_FORWARD_IN` (6 in) forward and shoots from there (team, 2026-12-01:
-  touching the wall the shot is not accurate, 6 in forward it is). The HIVE-check retry
+  Volley 1 is NOT fired against the wall: from START the robot drives
+  `FIRST_VOLLEY_FORWARD_IN` (6 in) forward, slowly (`FIRST_VOLLEY_DRIVE_POWER`), the wheel
+  spinning up on the way, and shoots from there (team, 2026-12-01: touching the wall the
+  shot is not accurate, 6 in forward it is; 2026-12-03: no waiting at the wall, and slower). The HIVE-check retry
   shoots from the same spot.
   All volleys take their RPM from the TeleOp's table. (Volley 1 was a fixed 2315 for part of
   2026-12-01; the team went back to the table the same day.)
@@ -132,12 +140,18 @@ pose is the robot's field pose, the openings are fixed field points (`HIVE_X_RED
   fire on the third, then on the first, and a feeder that waited for the wheel between
   balls). Don't add tap fire or the waiting back unless asked.
 - The AUTO's flywheel loop, and only the AUTO's, has a power ceiling near the target:
-  `YessingAuto.SHOOTER_SOFT_EXTRA` (0.08) / `SHOOTER_SOFT_RPM` (team, 2026-12-01, for the
-  third ball of a volley going over). Volleys 2 and 3 only: the team had it taken off
-  volley 1 (and its retry) the same day. It is the one difference between the AUTO's loop and
+  `YessingAuto.SHOOTER_SOFT_EXTRA` (0.10 since 2026-12-03, was 0.08) / `SHOOTER_SOFT_RPM` (team, 2026-12-01, for the
+  third ball of a volley going over). On every volley: the team had it taken off
+  volley 1 (and its retry) the same day and put back on 2026-12-03. It is the one difference between the AUTO's loop and
   the TeleOp's. The TeleOp and the tuner must NOT have it ("teleop it was perfect"): don't
   add it there unless asked. Its numbers came from a model, not the robot. The tuned gains
   were never changed.
+- RGB lights in the TeleOp (team, 2026-12-03): goBILDA PWM RGB indicator lights on servo
+  ports `ledLeft` / `ledRight` (last season's names and pulse widths, from git history at
+  82fb8f7). RED = moving, YELLOW = still but not ready, GREEN = still and ready to shoot
+  (turret on the opening and the wheel within `LED_RPM_TOLERANCE`). A missing light is
+  skipped. In the AUTO they sweep through the colors and back (`YessingAuto.RGB_SWEEP_SEC`),
+  like a gaming keyboard, at the team's request.
 - Nothing detects a TIP in the TeleOp. The CELL aimed at is the one facing the robot (audience CELL from
   y < 72, far CELL from y > 72, `CELL_BY_SIDE_BAND_IN`). No button flips it (G2 Triangle did until 2026-11-29).
 - Firing, gamepad 2: Cross held = stoppers open, then feeder + intake run; Circle held = tap

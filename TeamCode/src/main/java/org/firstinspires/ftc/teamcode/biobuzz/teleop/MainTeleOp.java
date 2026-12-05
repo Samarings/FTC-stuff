@@ -13,7 +13,9 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
@@ -340,6 +342,21 @@ public class MainTeleOp extends OpMode {
     private DcMotorEx shooter;
     private DcMotor feeder, intake;
     private Servo shovelRight, shovelLeft, rightStop, leftStop;
+    // ---- RGB lights (team, 2026-12-03). goBILDA PWM RGB indicator lights on servo ports, as on
+    // last season's robot: the same names and the same pulse widths (red 1101, yellow 1200,
+    // green 1500 us on a 500-2500 us range). A light that is not in the configuration is
+    // skipped and the driver screen says so.
+    //   RED    = the robot is moving (ready or not)
+    //   YELLOW = standing still, not ready to shoot
+    //   GREEN  = standing still and ready: turret on the opening and the wheel at speed
+    public static String LED_LEFT_NAME="ledLeft", LED_RIGHT_NAME="ledRight";
+    public static double LED_RED=0.3005, LED_YELLOW=0.35, LED_GREEN=0.5;
+    // "Moving": faster than this, or turning faster than this.
+    public static double LED_MOVING_IN_PER_SEC=3.0, LED_MOVING_DEG_PER_SEC=10.0;
+    // "Wheel at speed": the reading within this of the asked RPM. (100, not 60: the hub reads
+    // in steps of 43 RPM and a wheel holding its speed shows up to two steps off.)
+    public static double LED_RPM_TOLERANCE=100.0;
+    private Servo ledLeft, ledRight;
     private StartupTurretController turretControl;
 
     @Override public void init() {
@@ -351,6 +368,7 @@ public class MainTeleOp extends OpMode {
         shooter=hardwareMap.get(DcMotorEx.class,SHOOTER_NAME);
         feeder=hardwareMap.get(DcMotor.class,FEEDER_NAME);
         intake=hardwareMap.get(DcMotor.class,INTAKE_NAME);
+        ledLeft=led(hardwareMap,LED_LEFT_NAME); ledRight=led(hardwareMap,LED_RIGHT_NAME); // (not driven until START)
         shovelRight=hardwareMap.get(Servo.class,SHOVEL_RIGHT_NAME);
         shovelLeft=hardwareMap.get(Servo.class,SHOVEL_LEFT_NAME);
         rightStop=hardwareMap.get(Servo.class,STOP_RIGHT_NAME);
@@ -441,10 +459,14 @@ public class MainTeleOp extends OpMode {
         if(edge(gamepad1.start,prevG1Start))
             turnSensitivity=Range.clip(turnSensitivity+TURN_SENSITIVITY_STEP,TURN_SENSITIVITY_MIN,TURN_SENSITIVITY_MAX);
         prevG1Start=gamepad1.start;
-        // G1 right trigger: stick forward becomes the way the robot faces now. Only the sticks'
-        // frame: the pose itself is the field pose the turret aims by, and is never re-zeroed.
+        // G1 right trigger (team, 2026-12-03): "the robot is facing straight AWAY from our
+        // alliance wall now". The pose's HEADING is set to that (red 0, blue 180 deg; x / y are
+        // not touched) and the sticks go back to their START frame, forward = away from our
+        // wall. Point the robot that way first: whatever it faces when pressed becomes "away".
+        // (Until then it only turned the sticks' frame to the robot's heading, and never the pose.)
         boolean zeroHeading=gamepad1.right_trigger>0.5;
-        if(edge(zeroHeading,prevG1ZeroHeading))driveForward=pose.getHeading();
+        boolean headingReset=edge(zeroHeading,prevG1ZeroHeading);
+        if(headingReset)driveForward=blue?Math.PI:0;
         prevG1ZeroHeading=zeroHeading;
         // G1 left trigger toggles the shovel.
         boolean shovelTrigger=gamepad1.left_trigger>0.5;
@@ -569,7 +591,14 @@ public class MainTeleOp extends OpMode {
         int wallNow=wallDown>1?-1:gamepad1.dpad_up?1:gamepad1.dpad_down?2:gamepad1.dpad_left?3:gamepad1.dpad_right?4:0;
         boolean wallTapped=wallNow>0&&wallHeld==0; // one direction, pressed from nothing
         wallHeld=wallNow;
-        double newHeading=pose.getHeading(); // only a wall changes it
+        double newHeading=pose.getHeading(); // only the right trigger or a wall changes it
+        if(headingReset){
+            newHeading=driveForward;
+            if(fix==null)fix=new double[]{0,0}; // (applied with the pose below; the position stays)
+            gamepad1.rumble(250);
+            relocateNote=String.format("Right trigger: heading set to %.0f (turned %+.1f deg)",
+                    Math.toDegrees(newHeading),Math.toDegrees(wrapRadians(newHeading-pose.getHeading())));
+        }
         if(wallTapped){
             // (on top of a Limelight correction made in this same loop, if there was one)
             double hereX=pose.getX()+(fix==null?0:fix[0]),hereY=pose.getY()+(fix==null?0:fix[1]);
@@ -673,6 +702,16 @@ public class MainTeleOp extends OpMode {
         }
         telemetry.addData("Drive",String.format("%s%s, turn sensitivity %.1f",shootHold?"SHOOT/HOLD":"DRIVE",slow?" (SLOW)":"",turnSensitivity));
         telemetry.addData("Shovel",String.format("%s %.0f deg",shovelDeployed?"DEPLOYED":"RETRACTED",shovelAngleDeg));
+        // RGB lights: red = moving, yellow = still but not ready, green = still and ready to shoot.
+        boolean moving=Math.hypot(filteredVx,filteredVy)>LED_MOVING_IN_PER_SEC
+                ||Math.abs(Math.toDegrees(filteredOmega))>LED_MOVING_DEG_PER_SEC;
+        boolean ready=turretControl.isAimed(now)&&shooterTarget>0&&Math.abs(shooterMeasured-shooterTarget)<=LED_RPM_TOLERANCE;
+        double light=moving?LED_RED:ready?LED_GREEN:LED_YELLOW;
+        if(ledLeft!=null)ledLeft.setPosition(light);
+        if(ledRight!=null)ledRight.setPosition(light);
+        telemetry.addData("Lights",String.format("%s%s",moving?"RED (moving)":ready?"GREEN (ready)":"YELLOW (not ready)",
+                ledLeft==null&&ledRight==null?" - NO LIGHTS FOUND ("+LED_LEFT_NAME+" / "+LED_RIGHT_NAME+")"
+                        :ledLeft==null?" - "+LED_LEFT_NAME+" not found":ledRight==null?" - "+LED_RIGHT_NAME+" not found":""));
         telemetry.update();
     }
     /**
@@ -687,6 +726,16 @@ public class MainTeleOp extends OpMode {
         long face=Math.round(Math.cos(quarter)*ax+Math.sin(quarter)*ay);
         double half=face==0?ROBOT_WIDTH_IN/2:ROBOT_LENGTH_IN/2+face*FRAME_MIDDLE_AHEAD_IN;
         return (ax+ay>0?fieldIn()-half:half)-(ax!=0?x:y);
+    }
+    /** An RGB light by its configuration name, on the 500-2500 us range its colors are given in; null if it is not there. The AUTO uses it too. */
+    public static Servo led(HardwareMap hardwareMap,String name){
+        try{
+            Servo s=hardwareMap.get(Servo.class,name);
+            if(s instanceof ServoImplEx)((ServoImplEx)s).setPwmRange(new PwmControl.PwmRange(500,2500));
+            return s;
+        }catch(RuntimeException e){
+            return null; // not in the configuration: the robot runs the same without it
+        }
     }
     private void updateShooter(double now,double dt){
         double ticksPerSec=shooter.getVelocity(); // read once: a second read is a second trip to the hub
