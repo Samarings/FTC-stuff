@@ -130,7 +130,7 @@ public class MainTeleOp extends OpMode {
     // rides just above the mats: fully down it drags on them (stuck on the carpet, 2026-11-21),
     // and the goBILDA speed servos now on it have under half the torque servos' push. Raise it if
     // it still drags; 0 = fully down. (Same travel per command as the torque servos: 300 deg.)
-    public static double SHOVEL_CLEARANCE_DEG = 3.0; // (1 still scraped; was 5 in the AUTO)
+    public static double SHOVEL_CLEARANCE_DEG = 7.0; // team, 2026-12-06: never on the ground, TeleOp and AUTO (5, then 2 more; 3 got stuck; 1 scraped)
     public static boolean INTAKE_REVERSED=true, FEEDER_REVERSED=false, SHOOTER_REVERSED=false; // feeder flipped 2026-11-28 (team changed its direction on the robot)
     // Turret pivot from the robot's centre (the point the Pinpoint tracks), inches forward and
     // left; negative = back / right. Everything is aimed and ranged from the pivot.

@@ -111,7 +111,7 @@ public class YessingAuto extends OpMode {
     /** That first short drive is made at this fraction of full power (team, 2026-12-03: it was way too fast). The rest of the route is not slowed. */
     public static double FIRST_VOLLEY_DRIVE_POWER = 0.3;
     /** First FLOWER (red wall): straight ahead from the start until level with it, spin to this heading, straight in. */
-    public static double FLOWER_X = 15.2, FLOWER_Y = 45.6, FLOWER_HEADING_DEG = 180;
+    public static double FLOWER_X = 16.1, FLOWER_Y = 44.5, FLOWER_HEADING_DEG = 180;
     /** Full power on the last leg into a FLOWER (no slowing for the end), to knock the POLLEN out. */
     public static boolean FLOWER_FULL_SPEED = true;
     /**
@@ -133,11 +133,13 @@ public class YessingAuto extends OpMode {
      */
     public static double FLOWER_BACK_OUT_IN = 8;
     /** The shooting pose for volleys two and three, facing the audience wall ... */
-    public static double SHOOT_X = 32.3, SHOOT_Y = 130.8, SHOOT_HEADING_DEG = -90;
+    public static double SHOOT_X = 34.2, SHOOT_Y = 129.4, SHOOT_HEADING_DEG = -90;
     /** ... and the point the arc from the first FLOWER bends toward. */
     public static double TO_SHOOT_CONTROL_X = 14, TO_SHOOT_CONTROL_Y = 100;
-    /** Park: backed against the red wall (this pose is not moved off the wall: it backs in until it touches). */
-    public static double PARK_X = 6.2, PARK_Y = 114.1, PARK_HEADING_DEG = 0;
+    /** Park: back toward the red wall. This pose is where the team read it, touching the wall; see PARK_FORWARD_IN. */
+    public static double PARK_X = 8.9, PARK_Y = 113.5, PARK_HEADING_DEG = 0;
+    /** The robot stops this far FORWARD of that pose, the way it faces, so it does not touch the wall (team, 2026-12-06: not allowed). */
+    public static double PARK_FORWARD_IN = 3;
     /** The point the arc from the shooting pose to the park pose bends toward. */
     public static double TO_PARK_CONTROL_X = 20, TO_PARK_CONTROL_Y = 118;
     /**
@@ -147,7 +149,7 @@ public class YessingAuto extends OpMode {
      * FLOWER in one curve: across to this x and straight in. (91, not 90, so the U-turn goes
      * round by the red wall and the lowered shovel never points at the HIVE frame.)
      */
-    public static double FLOWER_2_X = 45.8, FLOWER_2_Y = 125.8, FLOWER_2_HEADING_DEG = 91;
+    public static double FLOWER_2_X = 47.5, FLOWER_2_Y = 124.6, FLOWER_2_HEADING_DEG = 91;
     /**
      * Where the U-turn is made and the run at the second FLOWER starts. The HIVE frame starts
      * at x = 46 and reaches y = 90.25; the U-turn is in the shooting pose's lane, clear of it,
@@ -529,7 +531,8 @@ public class YessingAuto extends OpMode {
         flower = reachable("FLOWER", FLOWER_X, FLOWER_Y, FLOWER_HEADING_DEG);
         shoot = reachable("SHOOT", SHOOT_X, SHOOT_Y, SHOOT_HEADING_DEG);
         flower2 = reachable("FLOWER 2", FLOWER_2_X, FLOWER_2_Y, FLOWER_2_HEADING_DEG);
-        park = forAlliance(PARK_X, PARK_Y, PARK_HEADING_DEG); // meant to end against the wall
+        double parkH = Math.toRadians(PARK_HEADING_DEG); // PARK_FORWARD_IN short of the wall
+        park = forAlliance(PARK_X + PARK_FORWARD_IN * Math.cos(parkH), PARK_Y + PARK_FORWARD_IN * Math.sin(parkH), PARK_HEADING_DEG);
         shoot1 = firstVolleyPose();
         retry = aheadOfStart(RETRY_FORWARD_IN); // HIVE check: back near the first volley's spot
         follower.setStartingPose(start);
@@ -1014,7 +1017,7 @@ public class YessingAuto extends OpMode {
                 if (feedFor >= SHOOT_SEC + SHOOT_3_EXTRA_SEC) enter(Step.TO_PARK);
                 break;
             case TO_PARK:
-                // Backed into the wall: stop pushing and hold there.
+                // Stopped (at the pose, or held up on the way): stop pushing and hold there.
                 if (POSES_SET && inStep > 1.0 && follower.getVelocity().getMagnitude() < 3.0) {
                     follower.holdPoint(follower.getPose());
                     enter(Step.DONE);
