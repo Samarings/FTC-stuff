@@ -153,17 +153,16 @@ btn-ps: 800, 520
 <rect x="42" y="794.0" width="165.9" height="32" rx="8" fill="#9E9E9E"/>
 <text x="125.0" y="816.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">L3 (press stick)</text>
 <text x="219.9" y="815.0" font-size="20" font-weight="normal" fill="#777">not used</text>
-<rect x="1190" y="125.0" width="380" height="82" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
-<rect x="1202" y="150.0" width="45.3" height="32" rx="8" fill="#1565C0"/>
+<rect x="1190" y="125.0" width="380" height="82" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
+<rect x="1202" y="150.0" width="45.3" height="32" rx="8" fill="#EF6C00"/>
 <text x="1224.7" y="172.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R2</text>
-<text x="1259.3" y="153.0" font-size="20" font-weight="bold" fill="#111">Forward = robot's facing</text>
-<text x="1259.3" y="176.0" font-size="15" fill="#333">tap: stick-forward becomes the way the robot</text>
-<text x="1259.3" y="194.0" font-size="15" fill="#333">faces now</text>
-<rect x="1190" y="217.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#EF6C00" stroke-width="2.5"/>
-<rect x="1202" y="233.0" width="39.5" height="32" rx="8" fill="#EF6C00"/>
+<text x="1259.3" y="153.0" font-size="20" font-weight="bold" fill="#111">Reset heading</text>
+<text x="1259.3" y="176.0" font-size="15" fill="#333">point the robot away from our alliance</text>
+<text x="1259.3" y="194.0" font-size="15" fill="#333">wall, then tap (position stays)</text>
+<rect x="1190" y="217.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
+<rect x="1202" y="233.0" width="39.5" height="32" rx="8" fill="#9E9E9E"/>
 <text x="1221.8" y="255.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R1</text>
-<text x="1253.5" y="245.0" font-size="20" font-weight="bold" fill="#111">Re-locate from Limelight</text>
-<text x="1253.5" y="268.0" font-size="15" fill="#333">tap; controller rumbles when it takes</text>
+<text x="1253.5" y="254.0" font-size="20" font-weight="normal" fill="#777">not used</text>
 <rect x="1190" y="291.0" width="380" height="64" rx="10" fill="#FFFFFF" stroke="#1565C0" stroke-width="2.5"/>
 <rect x="1202" y="307.0" width="103.6" height="32" rx="8" fill="#1565C0"/>
 <text x="1253.8" y="329.5" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">OPTIONS</text>
@@ -209,8 +208,8 @@ btn-ps: 800, 520
 <polyline points="410,627.0 440,627.0 560,483" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
 <polyline points="410,730.0 440,730.0 720,575" fill="none" stroke="#1565C0" stroke-width="2.5"/>
 <polyline points="410,810.0 440,810.0 690,600" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
-<polyline points="1190,166.0 1160,166.0 1000,267" fill="none" stroke="#1565C0" stroke-width="2.5"/>
-<polyline points="1190,249.0 1160,249.0 1000,308" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
+<polyline points="1190,166.0 1160,166.0 1000,267" fill="none" stroke="#EF6C00" stroke-width="2.5"/>
+<polyline points="1190,249.0 1160,249.0 1000,308" fill="none" stroke="#9E9E9E" stroke-width="2.5" stroke-dasharray="6 5"/>
 <polyline points="1190,323.0 1160,323.0 942,362" fill="none" stroke="#1565C0" stroke-width="2.5"/>
 <polyline points="1190,397.0 1160,397.0 1040,414" fill="none" stroke="#1565C0" stroke-width="2.5"/>
 <polyline points="1190,471.0 1160,471.0 1076,450" fill="none" stroke="#6A1B9A" stroke-width="2.5"/>
@@ -227,8 +226,8 @@ btn-ps: 800, 520
 <circle cx="560" cy="483" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="720" cy="575" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="690" cy="600" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="1000" cy="267" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
-<circle cx="1000" cy="308" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="1000" cy="267" r="6" fill="#EF6C00" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="1000" cy="308" r="6" fill="#9E9E9E" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="942" cy="362" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="1040" cy="414" r="6" fill="#1565C0" stroke="#FFFFFF" stroke-width="2"/>
 <circle cx="1076" cy="450" r="6" fill="#6A1B9A" stroke="#FFFFFF" stroke-width="2"/>
@@ -239,6 +238,6 @@ btn-ps: 800, 520
 <rect x="30" y="885" width="1540" height="95" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
 <text x="50" y="914" font-size="17" font-weight="bold">Before START (INIT only):</text>
 <text x="50" y="940" font-size="17">SQUARE □ = BLUE alliance   ·   CIRCLE ○ = RED alliance   ·   L1 = robot was moved by hand (forget the AUTO's pose)</text>
-<text x="50" y="966" font-size="15" fill="#333">Wall re-locate sets only x (red / blue walls) or only y (audience / far walls): use two walls to fix both.</text>
+<text x="50" y="966" font-size="15" fill="#333">Wall re-locate is ALWAYS taken (tap only when square): sets that wall's x or y, heading to nearest 90°. Use two walls to fix both x and y.</text>
 </g>
 </svg>

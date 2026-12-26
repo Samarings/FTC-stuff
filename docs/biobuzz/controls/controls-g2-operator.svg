@@ -221,5 +221,6 @@ btn-ps: 800, 520
 <text x="954.5" y="862" font-size="16">Not used</text>
 <rect x="30" y="900" width="1540" height="75" rx="10" fill="#F5F5F5" stroke="#BDBDBD" stroke-width="1.5"/>
 <text x="52" y="931" font-size="17"><tspan font-weight="bold">From START:</tspan> the flywheel spins, AUTO RPM is on and the turret auto-aims by itself.&#160;&#160;&#160;·&#160;&#160;&#160;The turret aims at the CELL on the robot's side of the HIVE.</text>
+<text x="52" y="958" font-size="17"><tspan font-weight="bold">Lights on the robot:</tspan>&#160;&#160;<tspan fill="#C62828">●</tspan> red = moving,&#160;&#160;&#160;<tspan fill="#F9A825">●</tspan> yellow = still but not ready,&#160;&#160;&#160;<tspan fill="#2E7D32">●</tspan> green = still and ready to shoot</text>
 </g>
 </svg>
