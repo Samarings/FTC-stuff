@@ -48,10 +48,10 @@
     "semantic_hash": "d853d7aea418f697950e82afe135574c"
   },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/Field.java": {
-    "mtime": 1793461429.5106049,
-    "seen": 1794406928.68277,
-    "ast_hash": "d27f6ec99d55f1c3df1d651d1e937dff",
-    "semantic_hash": "d27f6ec99d55f1c3df1d651d1e937dff"
+    "mtime": 1795912171.4559648,
+    "seen": 1798304540.2488635,
+    "ast_hash": "36735b43b5906f6c59690b02fd9bcfd5",
+    "semantic_hash": "36735b43b5906f6c59690b02fd9bcfd5"
   },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/FieldDraw.java": {
     "mtime": 1793461669.440762,
@@ -90,10 +90,10 @@
     "semantic_hash": "6157cbcbc705c01a5b2158b6fe244a3b"
   },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/RobotConstants.java": {
-    "mtime": 1794887539.9304452,
-    "seen": 1794891484.3725522,
-    "ast_hash": "556739ebeeb55ccd39fd1fdf7135292d",
-    "semantic_hash": "556739ebeeb55ccd39fd1fdf7135292d"
+    "mtime": 1795912171.457842,
+    "seen": 1798304540.248881,
+    "ast_hash": "184949e3fae032d2c0840760fc2c8587",
+    "semantic_hash": "184949e3fae032d2c0840760fc2c8587"
   },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/Shooter.java": {
     "mtime": 1793469113.5667024,
@@ -125,35 +125,11 @@
     "ast_hash": "e5315f45d9d89f62db4dcc01893210aa",
     "semantic_hash": "e5315f45d9d89f62db4dcc01893210aa"
   },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/AutoHoldStill.java": {
-    "mtime": 1795195242.5206196,
-    "seen": 1795195946.5028603,
-    "ast_hash": "54b4fa6e6f63f82cc3d5799e18ed5c5a",
-    "semantic_hash": "54b4fa6e6f63f82cc3d5799e18ed5c5a"
-  },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/AutoPoses.java": {
-    "mtime": 1795195242.5227122,
-    "seen": 1795195946.502864,
-    "ast_hash": "6844bc5b13b607a94affa6c555fdbeb7",
-    "semantic_hash": "6844bc5b13b607a94affa6c555fdbeb7"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/AutoPreloadFlower.java": {
-    "mtime": 1795195242.523704,
-    "seen": 1795195946.5028672,
-    "ast_hash": "0cd04ad08c5b5d0b809a16813d7c9b63",
-    "semantic_hash": "0cd04ad08c5b5d0b809a16813d7c9b63"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/AutoPreloadGarden.java": {
-    "mtime": 1795195242.5266395,
-    "seen": 1795195946.5028708,
-    "ast_hash": "67c959a60b2e08f5353ed0bd37939c64",
-    "semantic_hash": "67c959a60b2e08f5353ed0bd37939c64"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/AutoPreloadPark.java": {
-    "mtime": 1795195242.5280023,
-    "seen": 1795195946.5028741,
-    "ast_hash": "619fef8f501226195cd767c1c21d627a",
-    "semantic_hash": "619fef8f501226195cd767c1c21d627a"
+    "mtime": 1795912180.596658,
+    "seen": 1798304540.2488966,
+    "ast_hash": "3b475b143fe2ced228a1fd87b0ea001f",
+    "semantic_hash": "3b475b143fe2ced228a1fd87b0ea001f"
   },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/BiobuzzAutoBase.java": {
     "mtime": 1795195242.529282,
@@ -161,53 +137,11 @@
     "ast_hash": "b5828ffdbb1f87ccb57fc860c7c09544",
     "semantic_hash": "b5828ffdbb1f87ccb57fc860c7c09544"
   },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/LocalizationTest.java": {
-    "mtime": 1793462073.8214092,
-    "seen": 1794406928.6827946,
-    "ast_hash": "d68b0029cef03fd391546744e1c79268",
-    "semantic_hash": "d68b0029cef03fd391546744e1c79268"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/MotorTest.java": {
-    "mtime": 1793470137.4041715,
-    "seen": 1794406928.6827958,
-    "ast_hash": "6f266fa7af182118d5bfacafd977fa8c",
-    "semantic_hash": "6f266fa7af182118d5bfacafd977fa8c"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/PidfTuner.java": {
-    "mtime": 1793474104.0448642,
-    "seen": 1794406928.682797,
-    "ast_hash": "6cc2c89b0df9372f5c782bab9ff47183",
-    "semantic_hash": "6cc2c89b0df9372f5c782bab9ff47183"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/ShooterTuning.java": {
-    "mtime": 1794449090.2704296,
-    "seen": 1794454617.602877,
-    "ast_hash": "81cb4f25658a2611cf41f821d0112e7b",
-    "semantic_hash": "81cb4f25658a2611cf41f821d0112e7b"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/TurretCalibration.java": {
-    "mtime": 1794449113.2823958,
-    "seen": 1794454617.6028795,
-    "ast_hash": "e064ff33c45d4517a3a08a4858c10199",
-    "semantic_hash": "e064ff33c45d4517a3a08a4858c10199"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/VisionCheck.java": {
-    "mtime": 1794449586.930396,
-    "seen": 1794454617.6028833,
-    "ast_hash": "6cfa7d60a1e99c5e3ce8472f28a9d445",
-    "semantic_hash": "6cfa7d60a1e99c5e3ce8472f28a9d445"
-  },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/Constants.java": {
-    "mtime": 1793468571.1030562,
-    "seen": 1794406928.6828039,
-    "ast_hash": "1090b55975c45c5eebc1ee53b590fe84",
-    "semantic_hash": "1090b55975c45c5eebc1ee53b590fe84"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/Tuning.java": {
-    "mtime": 1793458588.5265794,
-    "seen": 1794406928.6828053,
-    "ast_hash": "2ba1d4bed66ec5970023bc72faa51df7",
-    "semantic_hash": "2ba1d4bed66ec5970023bc72faa51df7"
+    "mtime": 1795970281.1249127,
+    "seen": 1798304540.2489123,
+    "ast_hash": "69bcab347814cd4177a97a35772b6a23",
+    "semantic_hash": "69bcab347814cd4177a97a35772b6a23"
   },
   "build.common.gradle": {
     "mtime": 1795193693.2003603,
@@ -240,10 +174,10 @@
     "semantic_hash": "bab3fdc5a50c72c354e2bb8e32fe591b"
   },
   "CLAUDE.md": {
-    "mtime": 1795195640.810984,
-    "seen": 1795195946.5029564,
-    "ast_hash": "58b3e434c18f7aa79984c9993f5ae7a0",
-    "semantic_hash": "58b3e434c18f7aa79984c9993f5ae7a0"
+    "mtime": 1796507447.890873,
+    "seen": 1798304540.2489402,
+    "ast_hash": "c343baefaac4f80ff6728b1ebce4868f",
+    "semantic_hash": "c343baefaac4f80ff6728b1ebce4868f"
   },
   "docs/biobuzz/BIOBUZZ_RULES.md": {
     "mtime": 1793458980.2959716,
@@ -263,17 +197,11 @@
     "ast_hash": "935c1819d49bd4f5c082b2e6f84983bc",
     "semantic_hash": "935c1819d49bd4f5c082b2e6f84983bc"
   },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/calibration/TurretPidfTuner.java": {
-    "mtime": 1794449254.0522046,
-    "seen": 1794454617.6028812,
-    "ast_hash": "b22806f5bfe57467315232ecaa1a198c",
-    "semantic_hash": "b22806f5bfe57467315232ecaa1a198c"
-  },
   "TeamCode/src/test/java/org/firstinspires/ftc/teamcode/biobuzz/TurretSimCheck.java": {
-    "mtime": 1795194363.5815008,
-    "seen": 1795195946.5029314,
-    "ast_hash": "b21b8df99b7c3cbdf0f7371a566f95b5",
-    "semantic_hash": "b21b8df99b7c3cbdf0f7371a566f95b5"
+    "mtime": 1795292137.7812924,
+    "seen": 1798304540.2489147,
+    "ast_hash": "c28250a9bab1d74308fb1877e267d263",
+    "semantic_hash": "c28250a9bab1d74308fb1877e267d263"
   },
   "TeamCode/src/test/run-turret-sim.sh": {
     "mtime": 1795194363.6989076,
@@ -287,34 +215,82 @@
     "ast_hash": "167c363410ecb9246e53aa6f22f6f1e3",
     "semantic_hash": "167c363410ecb9246e53aa6f22f6f1e3"
   },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/AutoGardenFlower.java": {
-    "mtime": 1795195644.3210378,
-    "seen": 1795195946.5028567,
-    "ast_hash": "5696656b6d37eb7a1e06e6c011eaa883",
-    "semantic_hash": "5696656b6d37eb7a1e06e6c011eaa883"
-  },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/MainTeleOp.java": {
-    "mtime": 1795195242.4419136,
-    "seen": 1795195946.5029116,
-    "ast_hash": "e3fb50b6a95955ea513cdf7a343e258a",
-    "semantic_hash": "e3fb50b6a95955ea513cdf7a343e258a"
+    "mtime": 1796569597.3588314,
+    "seen": 1798304540.248905,
+    "ast_hash": "bcfef5693f5134b77c911662489c52f9",
+    "semantic_hash": "bcfef5693f5134b77c911662489c52f9"
   },
   "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/ShooterPidfTuner.java": {
-    "mtime": 1795193707.3205712,
-    "seen": 1795195946.5029187,
-    "ast_hash": "a20a68cda84fd293eaf666066b4016ae",
-    "semantic_hash": "a20a68cda84fd293eaf666066b4016ae"
-  },
-  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/ServoCalibration.java": {
-    "mtime": 1795193707.7951517,
-    "seen": 1795195946.5029151,
-    "ast_hash": "d6ecd991e29e5682508e1b9b9b7bcef1",
-    "semantic_hash": "d6ecd991e29e5682508e1b9b9b7bcef1"
+    "mtime": 1796178380.9203336,
+    "seen": 1798304540.2489085,
+    "ast_hash": "11f15cd6a3cf42c68963e65d7d065cf6",
+    "semantic_hash": "11f15cd6a3cf42c68963e65d7d065cf6"
   },
   "README_CHEETAH_UPGRADE.md": {
     "mtime": 1795193693.612826,
     "seen": 1795195946.502959,
     "ast_hash": "f14ce8dc06ddf13e570b0675d26dc178",
     "semantic_hash": "f14ce8dc06ddf13e570b0675d26dc178"
+  },
+  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/auto/YessingAuto.java": {
+    "mtime": 1796578522.2666926,
+    "seen": 1798304540.2489018,
+    "ast_hash": "1439aaca3acef6d1fbd389944bf334f8",
+    "semantic_hash": "1439aaca3acef6d1fbd389944bf334f8"
+  },
+  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/PoseFinder.java": {
+    "mtime": 1796087319.5345268,
+    "seen": 1798304540.2489069,
+    "ast_hash": "fcafc59eef07cefa544b1f514b5d9bad",
+    "semantic_hash": "fcafc59eef07cefa544b1f514b5d9bad"
+  },
+  "TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/TurretTracker.java": {
+    "mtime": 1796178952.7758238,
+    "seen": 1798304540.2489102,
+    "ast_hash": "04abe210877cb0fecbc02a2ca8aa05c9",
+    "semantic_hash": "04abe210877cb0fecbc02a2ca8aa05c9"
+  },
+  "TeamCode/src/test/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/TrackerFaultProbe.java": {
+    "mtime": 1796178952.7783456,
+    "seen": 1798304540.2489161,
+    "ast_hash": "e1eea9b85277564398e0e666dcb3f3c2",
+    "semantic_hash": "e1eea9b85277564398e0e666dcb3f3c2"
+  },
+  "TeamCode/src/test/java/org/firstinspires/ftc/teamcode/biobuzz/teleop/TurretTrackerSim.java": {
+    "mtime": 1795905660.7156913,
+    "seen": 1798304540.2489192,
+    "ast_hash": "ea5c15bddd1b3c8ea56dffe5147f7c54",
+    "semantic_hash": "ea5c15bddd1b3c8ea56dffe5147f7c54"
+  },
+  "TeamCode/src/test/run-tracker-sim.sh": {
+    "mtime": 1795968790.0200255,
+    "seen": 1798304540.2489212,
+    "ast_hash": "5e3bdceb4e9ee04bf002eeedb4ad1141",
+    "semantic_hash": "5e3bdceb4e9ee04bf002eeedb4ad1141"
+  },
+  "docs/biobuzz/MEASUREMENTS.md": {
+    "mtime": 1796089705.2147956,
+    "seen": 1798304540.248942,
+    "ast_hash": "5e2792c54d7e6f42a1b6816fb5eb0158",
+    "semantic_hash": "5e2792c54d7e6f42a1b6816fb5eb0158"
+  },
+  "docs/biobuzz/controls/controls-g1-driver.svg": {
+    "mtime": 1795972119.8170493,
+    "seen": 1798304540.2489436,
+    "ast_hash": "bee11a7926f08d972a426ddb51a774eb",
+    "semantic_hash": "bee11a7926f08d972a426ddb51a774eb"
+  },
+  "docs/biobuzz/controls/controls-g2-operator.svg": {
+    "mtime": 1795978939.5209036,
+    "seen": 1798304540.2489452,
+    "ast_hash": "2e7ab1a8d65c5f9fd8bfc591419923dc",
+    "semantic_hash": "2e7ab1a8d65c5f9fd8bfc591419923dc"
+  },
+  "docs/biobuzz/controls/ps5-template.svg": {
+    "mtime": 1795902088.6234033,
+    "seen": 1798304540.2489467,
+    "ast_hash": "e6c1d9e07c01662f48d1c2e7634baeb6",
+    "semantic_hash": "e6c1d9e07c01662f48d1c2e7634baeb6"
   }
 }
